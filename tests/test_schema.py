@@ -5,32 +5,13 @@ Each test runs in its own throwaway schema, so loaded data is never touched.
 Scenario: fiscal 2023 revenue was first reported as 100 (filed 2024-02-15) and
 restated to 90 in the next 10-K (filed 2025-02-15).
 """
-import uuid
 from datetime import date
 
 import psycopg
 import pytest
 
-from marketlens.config import get_settings
 from marketlens.data.fundamentals import METRICS
 from marketlens.db.migrate import migrate
-
-
-@pytest.fixture
-def conn():
-    try:
-        c = psycopg.connect(get_settings().database_url, autocommit=True, connect_timeout=3)
-    except psycopg.OperationalError:
-        pytest.skip("PostgreSQL is not running (docker compose up -d)")
-    schema = f"test_{uuid.uuid4().hex}"
-    c.execute(f"CREATE SCHEMA {schema}")
-    c.execute(f"SET search_path TO {schema}")
-    try:
-        migrate(c)
-        yield c
-    finally:
-        c.execute(f"DROP SCHEMA {schema} CASCADE")
-        c.close()
 
 
 @pytest.fixture

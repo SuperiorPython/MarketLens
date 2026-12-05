@@ -73,6 +73,8 @@ class Version:
     accession: str
     filed: date
     value: float
+    form: str
+    tag: str  # the XBRL tag this filing used
 
 
 @dataclass(frozen=True)
@@ -166,16 +168,22 @@ def extract_annual(company_facts: dict) -> dict[str, list[AnnualFact]]:
             latest = max(same_tag, key=lambda e: e["filed"])
 
             # One version per filing (best-priority tag within a filing).
-            best: dict[str, tuple[int, dict]] = {}
-            for c_idx, _, entry in cands:
+            best: dict[str, tuple[int, str, dict]] = {}
+            for c_idx, c_tag, entry in cands:
                 accn = entry.get("accn")
                 if accn and (accn not in best or c_idx < best[accn][0]):
-                    best[accn] = (c_idx, entry)
+                    best[accn] = (c_idx, c_tag, entry)
             versions = tuple(
                 sorted(
                     (
-                        Version(a, date.fromisoformat(e["filed"]), float(e["val"]))
-                        for a, (_, e) in best.items()
+                        Version(
+                            a,
+                            date.fromisoformat(e["filed"]),
+                            float(e["val"]),
+                            str(e.get("form", "")),
+                            t,
+                        )
+                        for a, (_, t, e) in best.items()
                     ),
                     key=lambda v: (v.filed, v.accession),
                 )

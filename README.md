@@ -13,12 +13,12 @@ It summarizes reported results. It is not a forecast and not investment advice.
 - Like-for-like growth, using both years from the same filing
 - A company report in the browser (React) backed by a FastAPI service
 - A PostgreSQL schema that keeps every filing's version of each figure, with a
-  `facts_as_of(date)` function for point-in-time queries (not yet loaded or used by
-  the app)
+  `facts_as_of(date)` function for point-in-time queries
+- A loader that fills that database from SEC data (the web app does not read from
+  it yet)
 
 ## Planned
 
-- Loading SEC data into PostgreSQL
 - SQL screening, industry ranking and risk flags
 - Bulk loading, indexing and query benchmarks
 
@@ -45,6 +45,12 @@ To create the database schema:
 ```powershell
 docker compose up -d --wait
 python -m marketlens.db.migrate
+```
+
+To load companies into it (annual figures; rerunning replaces a company's rows):
+
+```powershell
+python -m marketlens.load AAPL MSFT NVDA GE JPM
 ```
 
 In a second terminal, start the web app and open http://localhost:5173:
