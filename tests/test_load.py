@@ -78,8 +78,8 @@ def test_failed_reload_keeps_the_previous_data(conn, monkeypatch):
     load.load_ticker(conn, StubEdgar(), "ACME")
     real = load.extract_annual
 
-    def with_unknown_metric(facts):
-        annual = real(facts)
+    def with_unknown_metric(facts, sic):
+        annual = real(facts, sic)
         return {**annual, "not_a_metric": annual["revenue"]}
 
     monkeypatch.setattr(load, "extract_annual", with_unknown_metric)

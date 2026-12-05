@@ -12,6 +12,9 @@ Design notes
   take both values from the same filing (see `AnnualFact.value_in`).
 - Several XBRL tags can express one metric (and companies switch tags over time), so
   all candidate tags are merged per period.
+- Banks often report no revenue total, only its two parts, and their contract-revenue
+  tag covers fee income alone. See `with_bank_revenue`, which only applies to banks,
+  lenders and brokers: other companies can report the same two parts for a side business.
 """
 from __future__ import annotations
 
@@ -26,6 +29,14 @@ class MetricSpec(NamedTuple):
     tags: tuple[str, ...]  # candidate us-gaap tags in priority order
 
 
+# Not an XBRL tag: marks revenue computed by `with_bank_revenue`.
+BANK_REVENUE_TAG = "NetInterestIncomePlusNoninterestIncome"
+BANK_REVENUE_PARTS = ("InterestIncomeExpenseNet", "NoninterestIncome")
+BANK_TOTAL_TAG = "RevenuesNetOfInterestExpense"  # a bank's own reported total
+BANK_SIC_CODES = range(6000, 6300)  # banks, lenders and brokers
+# A reported total this many times the two parts means they are a side business.
+BANK_SIDE_BUSINESS_RATIO = 20
+
 METRICS: dict[str, MetricSpec] = {
     "revenue": MetricSpec(
         "duration",
@@ -35,7 +46,9 @@ METRICS: dict[str, MetricSpec] = {
             "Revenues",
             "SalesRevenueNet",
             "RevenueFromContractWithCustomerIncludingAssessedTax",
-            "RevenuesNetOfInterestExpense",  # banks and brokers
+            "RegulatedAndUnregulatedOperatingRevenue",  # utilities
+            BANK_REVENUE_TAG,
+            BANK_TOTAL_TAG,  # banks and brokers
         ),
     ),
     "net_income": MetricSpec("duration", "USD", ("NetIncomeLoss", "ProfitLoss")),
@@ -123,6 +136,58 @@ class CoverShares:
     value: float
 
 
+def _by_filing_period(concept: dict) -> dict[tuple, dict]:
+    """{(start, end, accession): entry} for a concept's complete USD duration entries."""
+    return {
+        (e["start"], e["end"], e["accn"]): e
+        for e in concept.get("units", {}).get("USD", [])
+        if all(k in e for k in ("start", "end", "val", "filed", "accn"))
+    }
+
+
+def with_bank_revenue(us_gaap: dict) -> dict:
+    """Return `us_gaap` with revenue made comparable for banks.
+
+    Where a filing reports both net interest income and noninterest income for a
+    period, revenue is their sum, both taken from that filing. The company's own
+    `RevenuesNetOfInterestExpense` wins over the sum. For such a period every other
+    revenue tag is dropped, because it covers only part of a bank's revenue (or
+    counts interest before interest expense). Other companies are unchanged.
+    """
+    interest, noninterest = (
+        _by_filing_period(us_gaap.get(tag, {})) for tag in BANK_REVENUE_PARTS
+    )
+    total = _by_filing_period(us_gaap.get("Revenues", {}))
+    both = {
+        k
+        for k in interest.keys() & noninterest.keys()
+        if k not in total
+        or total[k]["val"]
+        <= BANK_SIDE_BUSINESS_RATIO * abs(interest[k]["val"] + noninterest[k]["val"])
+    }
+    if not both:
+        return us_gaap
+
+    periods = {(start, end) for start, end, _ in both}
+    own_total = _by_filing_period(us_gaap.get(BANK_TOTAL_TAG, {}))
+    sums = [
+        {**interest[k], "val": interest[k]["val"] + noninterest[k]["val"]}
+        for k in sorted(both - own_total.keys())
+    ]
+
+    adjusted = dict(us_gaap)
+    for tag in METRICS["revenue"].tags:
+        if tag == BANK_TOTAL_TAG or tag not in us_gaap:
+            continue
+        units = us_gaap[tag].get("units", {})
+        kept = [
+            e for e in units.get("USD", []) if (e.get("start"), e.get("end")) not in periods
+        ]
+        adjusted[tag] = {**us_gaap[tag], "units": {**units, "USD": kept}}
+    adjusted[BANK_REVENUE_TAG] = {"units": {"USD": sums}}
+    return adjusted
+
+
 def _candidates(concept: dict, kind: str, unit: str):
     """Yield raw fact entries from 10-K filings that match the metric kind."""
     for entry in concept.get("units", {}).get(unit, []):
@@ -142,9 +207,15 @@ def _candidates(concept: dict, kind: str, unit: str):
         yield entry
 
 
-def extract_annual(company_facts: dict) -> dict[str, list[AnnualFact]]:
-    """Return {metric: [AnnualFact, ...]} sorted by period end. Missing metrics -> []."""
+def us_gaap_facts(company_facts: dict, sic: int | None) -> dict:
+    """The us-gaap concepts to extract from, with the bank revenue rule if it applies."""
     us_gaap = company_facts.get("facts", {}).get("us-gaap", {})
+    return with_bank_revenue(us_gaap) if sic in BANK_SIC_CODES else us_gaap
+
+
+def extract_annual(company_facts: dict, sic: int | None = None) -> dict[str, list[AnnualFact]]:
+    """Return {metric: [AnnualFact, ...]} sorted by period end. Missing metrics -> []."""
+    us_gaap = us_gaap_facts(company_facts, sic)
 
     # Pass 1: gather candidates per metric as (end, tag_index, tag, entry).
     gathered: dict[str, list[tuple[str, int, str, dict]]] = {}

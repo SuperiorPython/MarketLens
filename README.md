@@ -24,7 +24,18 @@ It summarizes reported results. It is not a forecast and not investment advice.
 
 - Industry ranking
 - A screener page in the web app
-- Bulk loading, indexing and query benchmarks
+- Indexing and query benchmarks
+
+## How revenue is defined
+
+Companies tag revenue in different ways, and the loader merges the common tags. Banks
+need a rule of their own. For banks, lenders and brokers (SIC 6000-6299), where a
+filing reports net interest income and noninterest income, revenue is their sum, unless the company reports its own total net of interest
+expense. A company whose reported `Revenues` is more than 20 times that sum keeps its own
+figure, since the two parts are then only a side business.
+
+Revenue is left blank where none of the supported tags appear, which includes many
+investment funds, business lenders and mortgage REITs.
 
 ## Run it locally (Windows PowerShell)
 

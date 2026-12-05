@@ -441,9 +441,9 @@ def report_from_facts(
     """Everything between raw SEC facts and the finished report."""
     as_of = as_of or date.today()
     financial = is_financial_sic(sic)
-    annual = extract_annual(facts)
+    annual = extract_annual(facts, sic)
     window = recent_periods(annual, years)
-    ttm_snapshot = extract_ttm(facts, annual)
+    ttm_snapshot = extract_ttm(facts, annual, sic)
 
     period_metrics = [m for m in compute_metrics(annual, financial) if m.period_end in window]
     return build_report(

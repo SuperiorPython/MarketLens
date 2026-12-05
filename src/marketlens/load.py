@@ -44,7 +44,7 @@ def store_company(
 ) -> Loaded:
     filings: dict[str, tuple] = {}
     values: list[tuple] = []
-    for metric, series in extract_annual(facts).items():
+    for metric, series in extract_annual(facts, sic).items():
         for fact in series:
             for v in fact.versions:
                 filings[v.accession] = (company.cik, v.accession, v.form, v.filed)

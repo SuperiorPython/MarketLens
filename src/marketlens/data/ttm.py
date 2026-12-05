@@ -19,7 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
 
-from marketlens.data.fundamentals import METRICS, AnnualFact
+from marketlens.data.fundamentals import METRICS, AnnualFact, us_gaap_facts
 
 TTM_METRICS = ("revenue", "net_income", "operating_income", "operating_cash_flow", "capex")
 START_TOLERANCE_DAYS = 10  # YTD start vs the day after fiscal-year end
@@ -53,13 +53,15 @@ def _quarterly_entries(concept: dict, unit: str = "USD"):
         yield e
 
 
-def extract_ttm(company_facts: dict, annual: dict[str, list[AnnualFact]]) -> TTMSnapshot | None:
+def extract_ttm(
+    company_facts: dict, annual: dict[str, list[AnnualFact]], sic: int | None = None
+) -> TTMSnapshot | None:
     core = annual.get("net_income") or annual.get("revenue")
     if not core:
         return None
     anchor = core[-1]
     fy_end = anchor.period_end
-    us_gaap = company_facts.get("facts", {}).get("us-gaap", {})
+    us_gaap = us_gaap_facts(company_facts, sic)
 
     fy_values: dict[str, float] = {}
     for m in TTM_METRICS:

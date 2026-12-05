@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from marketlens.data.edgar import Company, TickerNotFound
-from marketlens.data.fundamentals import METRICS, extract_annual
+from marketlens.data.fundamentals import BANK_REVENUE_TAG, METRICS, extract_annual
 from marketlens.main import app, get_edgar_client
 
 REV = "RevenueFromContractWithCustomerExcludingAssessedTax"
@@ -179,6 +179,9 @@ class StubEdgar:
     def get_company_facts(self, company):
         return API_FACTS
 
+    def get_sic(self, company):
+        return 3571, "Electronic Computers"
+
 
 @pytest.fixture
 def api():
@@ -235,3 +238,69 @@ def test_stale_metric_reported_missing_not_ancient(api):
 
 def test_revenue_net_of_interest_expense_is_a_last_resort():
     assert METRICS["revenue"].tags[-1] == "RevenuesNetOfInterestExpense"
+
+
+NII, NONINT = "InterestIncomeExpenseNet", "NoninterestIncome"
+
+
+def year(val, y=2023, accn="a1", filed=None):
+    return fact(f"{y}-12-31", val, filed or f"{y + 1}-02-01", start=f"{y}-01-01", accn=accn)
+
+
+def revenue_of(concepts, sic=6022):
+    return extract_annual(facts_json(concepts), sic)["revenue"]
+
+
+def test_bank_revenue_is_interest_plus_noninterest_income():
+    (r,) = revenue_of({NII: [year(80)], NONINT: [year(20)]})
+    assert (r.value, r.tag) == (100.0, BANK_REVENUE_TAG)
+
+
+def test_bank_sum_replaces_partial_and_gross_revenue_tags():
+    for tag, val in ((REV, 15), ("Revenues", 140)):
+        (r,) = revenue_of({tag: [year(val)], NII: [year(80)], NONINT: [year(20)]})
+        assert (r.value, r.tag) == (100.0, BANK_REVENUE_TAG)
+        assert [v.value for v in r.versions] == [100.0]
+
+
+def test_banks_own_net_total_wins_over_the_sum():
+    (r,) = revenue_of(
+        {"RevenuesNetOfInterestExpense": [year(103)], REV: [year(15)],
+         NII: [year(80)], NONINT: [year(20)]}
+    )
+    assert (r.value, r.tag) == (103.0, "RevenuesNetOfInterestExpense")
+
+
+def test_bank_parts_are_never_mixed_across_filings():
+    assert revenue_of({NII: [year(80, accn="a1")], NONINT: [year(20, accn="a2")]}) == []
+
+
+def test_bank_restatement_keeps_each_filings_own_sum():
+    later = {"accn": "a2", "filed": "2025-02-01"}
+    (r,) = revenue_of(
+        {NII: [year(80), year(90, **later)], NONINT: [year(20), year(25, **later)]}
+    )
+    assert (r.value, r.latest_value) == (100.0, 115.0)
+    assert [v.value for v in r.versions] == [100.0, 115.0]
+
+
+def test_one_part_alone_leaves_revenue_tags_unchanged():
+    (r,) = revenue_of({REV: [year(500)], NONINT: [year(20)]})
+    assert (r.value, r.tag) == (500.0, REV)
+
+
+@pytest.mark.parametrize("sic", [None, 5940, 6798])
+def test_bank_rule_is_only_for_banks_lenders_and_brokers(sic):
+    # e.g. a retailer that owns a small bank
+    (r,) = revenue_of({REV: [year(500)], NII: [year(80)], NONINT: [year(20)]}, sic=sic)
+    assert (r.value, r.tag) == (500.0, REV)
+
+
+def test_bank_rule_skips_companies_where_the_parts_are_a_side_business():
+    (r,) = revenue_of({"Revenues": [year(4600)], NII: [year(9)], NONINT: [year(30)]})
+    assert (r.value, r.tag) == (4600.0, "Revenues")
+
+
+def test_utility_revenue_tag():
+    (r,) = revenue_of({"RegulatedAndUnregulatedOperatingRevenue": [year(70)]})
+    assert r.value == 70.0

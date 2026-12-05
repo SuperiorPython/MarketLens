@@ -192,3 +192,15 @@ def test_analysis_endpoint_has_ttm_block(client):
     assert ttm["basis"] == "ttm"
     assert ttm["free_cash_flow"] == pytest.approx(95)
     assert ttm["available_from"] == "2026-08-27"
+
+
+def test_bank_ttm_revenue_uses_the_sum_in_every_quarter():
+    facts = build()
+    gaap = facts["facts"]["us-gaap"]
+    rows = gaap.pop("Revenues")["units"]["USD"]
+    for tag, share in (("InterestIncomeExpenseNet", 0.8), ("NoninterestIncome", 0.2),
+                       ("RevenueFromContractWithCustomerExcludingAssessedTax", 0.1)):
+        gaap[tag] = {"units": {"USD": [{**r, "val": r["val"] * share} for r in rows]}}
+    t = extract_ttm(facts, extract_annual(facts, 6022), 6022)
+    assert t.parts["revenue"] == pytest.approx((200.0, 130.0, 90.0))
+    assert t.values["revenue"] == pytest.approx(240)

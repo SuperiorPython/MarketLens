@@ -79,7 +79,11 @@ def fundamentals(
 ) -> dict:
     ticker, comp, facts = load_company(ticker, client)
 
-    annual = extract_annual(facts)
+    try:
+        sic, _ = client.get_sic(comp)
+    except EdgarError:
+        sic = None  # degrade: revenue falls back to the company's own tags
+    annual = extract_annual(facts, sic)
     # Window by the most recent distinct fiscal periods across ALL metrics, so a metric
     # a company stopped reporting years ago (e.g. GE operating income, last filed for
     # 2012) shows as missing instead of returning stale periods.
@@ -160,7 +164,7 @@ def analysis(
             "cash-flow metrics will be misleading."
         )
 
-    annual = extract_annual(facts)
+    annual = extract_annual(facts, sic)
     window = recent_periods(annual, years)
     periods = [
         pm.to_dict()
@@ -175,7 +179,7 @@ def analysis(
         "sic_description": sic_description,
         "is_financial": financial,
         "notes": notes,
-        "ttm": ttm_summary(extract_ttm(facts, annual), financial),
+        "ttm": ttm_summary(extract_ttm(facts, annual, sic), financial),
         "periods": periods,
     }
 
