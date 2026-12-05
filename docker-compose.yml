@@ -1,0 +1,23 @@
+# Local development database only. The port is bound to this machine, and 5433
+# avoids clashing with a PostgreSQL already installed on the default 5432.
+name: marketlens
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: marketlens
+      POSTGRES_PASSWORD: marketlens
+      POSTGRES_DB: marketlens
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U marketlens -d marketlens"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:

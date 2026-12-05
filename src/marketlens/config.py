@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     env: str = "dev"
     sec_user_agent: str = "MarketLens Research unset@example.com"
     cache_dir: Path = Path("data/cache")
+    # Matches the local database in docker-compose.yml.
+    database_url: str = "postgresql://marketlens:marketlens@127.0.0.1:5433/marketlens"
     # Comma-separated browser origins allowed to call the API (your frontend's address).
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 

@@ -12,16 +12,19 @@ It summarizes reported results. It is not a forecast and not investment advice.
 - First-reported and restated values, each with its filing date
 - Like-for-like growth, using both years from the same filing
 - A company report in the browser (React) backed by a FastAPI service
+- A PostgreSQL schema that keeps every filing's version of each figure, with a
+  `facts_as_of(date)` function for point-in-time queries (not yet loaded or used by
+  the app)
 
 ## Planned
 
-- PostgreSQL schema and loader
+- Loading SEC data into PostgreSQL
 - SQL screening, industry ranking and risk flags
 - Bulk loading, indexing and query benchmarks
 
 ## Run it locally (Windows PowerShell)
 
-Needs Python 3.11 or newer and Node.js.
+Needs Python 3.11 or newer, Node.js and Docker Desktop.
 
 ```powershell
 python -m venv .venv
@@ -37,6 +40,13 @@ a real contact on every request. Then start the API:
 uvicorn marketlens.main:app --reload
 ```
 
+To create the database schema:
+
+```powershell
+docker compose up -d --wait
+python -m marketlens.db.migrate
+```
+
 In a second terminal, start the web app and open http://localhost:5173:
 
 ```powershell
@@ -48,7 +58,7 @@ npm run dev
 ## Tests
 
 ```powershell
-python -m pytest
+python -m pytest   # database tests are skipped if PostgreSQL is not running
 cd frontend
 npm test
 ```
