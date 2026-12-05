@@ -57,6 +57,14 @@ To load companies into it (annual figures; rerunning replaces a company's rows):
 python -m marketlens.load AAPL MSFT NVDA GE JPM
 ```
 
+To load every filer from SEC's bulk archives instead (about 3 GB of downloads into
+`data/bulk/`, read without unzipping):
+
+```powershell
+python -m marketlens.bulk --limit 100   # trial run
+python -m marketlens.bulk --resume      # the rest
+```
+
 In a second terminal, start the web app and open http://localhost:5173:
 
 ```powershell
