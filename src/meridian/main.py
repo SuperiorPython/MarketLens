@@ -1,14 +1,11 @@
 from datetime import date
 import pandas as pd
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from meridian import __version__
-from meridian.auth import parse_origins, require_auth
-from meridian.config import get_settings
+from meridian.config import get_settings, parse_origins
 from meridian.deps import get_edgar_client, get_price_service
-from meridian.notebook_api import router as notebook_router
-from meridian.paper_api import router as paper_router
 from meridian.data.edgar import (
     EdgarClient,
     EdgarConfigError,
@@ -35,13 +32,8 @@ app = FastAPI(title="Meridian", version=__version__)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=parse_origins(get_settings().cors_origins),
-    allow_methods=["GET", "POST", "PUT", "DELETE"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_methods=["GET"],
 )
-
-# Everything except /health requires the access key.
-protected = APIRouter(dependencies=[Depends(require_auth)])
-
 
 def edgar_http_error(exc: EdgarError) -> HTTPException:
     if isinstance(exc, EdgarConfigError):
@@ -70,7 +62,7 @@ def health() -> dict:
     return {"status": "ok", "version": __version__, "env": get_settings().env}
 
 
-@protected.get("/prices/{ticker}")
+@app.get("/prices/{ticker}")
 def prices(
     ticker: str,
     start: date | None = None,
@@ -92,7 +84,7 @@ def prices(
     return {"ticker": service.clean_ticker(ticker), "count": len(rows), "rows": rows}
 
 
-@protected.get("/companies/{ticker}")
+@app.get("/companies/{ticker}")
 def company(ticker: str, client: EdgarClient = Depends(get_edgar_client)) -> dict:
     ticker, comp, facts = load_company(ticker, client)
 
@@ -107,7 +99,7 @@ def company(ticker: str, client: EdgarClient = Depends(get_edgar_client)) -> dic
     }
 
 
-@protected.get("/fundamentals/{ticker}")
+@app.get("/fundamentals/{ticker}")
 def fundamentals(
     ticker: str,
     years: int = Query(10, ge=1, le=50),
@@ -170,7 +162,7 @@ ANALYSIS_NOTES = [
 ]
 
 
-@protected.get("/analysis/{ticker}")
+@app.get("/analysis/{ticker}")
 def analysis(
     ticker: str,
     years: int = Query(10, ge=1, le=50),
@@ -232,7 +224,7 @@ VALUATION_NOTES = [
 ]
 
 
-@protected.get("/valuation/{ticker}")
+@app.get("/valuation/{ticker}")
 def valuation(
     ticker: str,
     years: int = Query(10, ge=1, le=50),
@@ -279,7 +271,7 @@ def valuation(
     }
 
 
-@protected.get("/report/{ticker}")
+@app.get("/report/{ticker}")
 def report(
     ticker: str,
     years: int = Query(10, ge=1, le=50),
@@ -311,14 +303,3 @@ def report(
         as_of=date.today(),
         price_error=price_error,
     )
-
-
-@protected.get("/auth/check")
-def auth_check(settings=Depends(get_settings)) -> dict:
-    """Lets the frontend verify a key at login (401 if wrong)."""
-    return {"authenticated": True, "auth_enabled": bool(settings.api_token)}
-
-
-protected.include_router(notebook_router)
-protected.include_router(paper_router)
-app.include_router(protected)
