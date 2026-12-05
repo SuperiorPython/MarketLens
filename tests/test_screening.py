@@ -1,0 +1,135 @@
+"""Screening and risk-flag tests against a real PostgreSQL.
+
+Fiscal years 2021-2023, each 10-K carrying the prior year's comparative.
+
+GOOD  revenue 100 -> 120 -> 150, net income 10 -> 15 -> 24, equity 100 -> 100 -> 140,
+      OCF 30, capex 5, debt 50 -> 50 -> 50.
+      2023: growth 25%, margin 16%, ROE 24/120 = 20%, debt/equity 50/140, FCF 25.
+BAD   revenue 100 -> 90 -> 99, net income 20 -> 18 -> 5, equity 100, OCF 2, capex 8,
+      debt 50 -> 50 -> 80.
+      2023: growth 10%, margin 18/90 = 20% -> 5/99, FCF -6, debt +60%.
+"""
+from datetime import date
+
+import pytest
+
+GOOD = dict(
+    revenue=[100, 120, 150], net_income=[10, 15, 24], stockholders_equity=[100, 100, 140],
+    operating_cash_flow=[30, 30, 30], capex=[5, 5, 5], long_term_debt=[50, 50, 50],
+)
+BAD = dict(
+    revenue=[100, 90, 99], net_income=[20, 18, 5], stockholders_equity=[100, 100, 100],
+    operating_cash_flow=[2, 2, 2], capex=[8, 8, 8], long_term_debt=[50, 50, 80],
+)
+
+
+def add(conn, cik, ticker, series, sic=None):
+    if sic:
+        conn.execute("INSERT INTO industries VALUES (%s, 'x') ON CONFLICT DO NOTHING", (sic,))
+    conn.execute(
+        "INSERT INTO companies VALUES (%s, %s, %s, %s)", (cik, ticker, ticker, sic)
+    )
+    for i, year in enumerate((2021, 2022, 2023)):
+        accn = f"a{year}"
+        conn.execute(
+            "INSERT INTO filings VALUES (%s, %s, '10-K', %s)",
+            (cik, accn, date(year + 1, 2, 15)),
+        )
+        for metric, values in series.items():
+            for j in (i - 1, i):  # prior-year comparative, then this year
+                if j < 0:
+                    continue
+                conn.execute(
+                    "INSERT INTO fact_values VALUES (%s, %s, %s, NULL, %s, %s, 'x')",
+                    (cik, accn, metric, date(2021 + j, 12, 31), values[j]),
+                )
+
+
+@pytest.fixture
+def db(conn):
+    add(conn, 1, "GOOD", GOOD)
+    add(conn, 2, "BAD", BAD)
+    return conn
+
+
+def tickers(conn, args="", params=()):
+    return [r[0] for r in conn.execute(f"SELECT ticker FROM screen({args})", params)]
+
+
+def test_metrics_for_the_latest_year(db):
+    row = db.execute(
+        "SELECT revenue_growth, net_margin, roe, debt_to_equity, free_cash_flow"
+        " FROM annual_metrics_as_of('infinity') WHERE cik = 1 AND period_end = '2023-12-31'"
+    ).fetchone()
+    assert [float(v) for v in row] == pytest.approx([0.25, 0.16, 0.20, 50 / 140, 25])
+
+
+def test_growth_uses_the_restated_comparative_from_the_same_filing(db):
+    # The 2023 10-K restates 2022 revenue from 120 to 100: growth is 50%, not 25%.
+    db.execute(
+        "UPDATE fact_values SET value = 100 WHERE cik = 1 AND accession = 'a2023'"
+        " AND metric = 'revenue' AND period_end = '2022-12-31'"
+    )
+    query = ("SELECT revenue_growth FROM annual_metrics_as_of(%s)"
+             " WHERE cik = 1 AND period_end = %s")
+    latest = db.execute(query, ("infinity", "2023-12-31")).fetchone()[0]
+    assert float(latest) == pytest.approx(0.5)
+    before = db.execute(query, ("2023-12-31", "2022-12-31")).fetchone()[0]
+    assert float(before) == pytest.approx(0.2)  # what was known then
+
+
+@pytest.mark.parametrize("args,expected", [
+    ("", ["GOOD", "BAD"]),
+    ("min_revenue_growth => 0.2", ["GOOD"]),
+    ("min_net_margin => 0.1", ["GOOD"]),
+    ("min_roe => 0.15", ["GOOD"]),
+    ("max_debt_to_equity => 0.5", ["GOOD"]),
+    ("positive_fcf => TRUE", ["GOOD"]),
+    ("min_growth_years => 2", ["GOOD"]),  # BAD fell in 2022, so its streak is 1
+    ("min_growth_years => 1", ["GOOD", "BAD"]),
+])
+def test_screen_filters(db, args, expected):
+    assert tickers(db, args) == expected
+
+
+def test_screen_as_of_an_earlier_date_sees_the_earlier_year(db):
+    rows = db.execute(
+        "SELECT ticker, period_end FROM screen(as_of => '2023-12-31') ORDER BY ticker"
+    ).fetchall()
+    assert rows == [("BAD", date(2022, 12, 31)), ("GOOD", date(2022, 12, 31))]
+
+
+def test_risk_flags(db):
+    flags = db.execute(
+        "SELECT cik, flag FROM risk_flags_as_of('infinity') ORDER BY cik, flag"
+    ).fetchall()
+    assert flags == [
+        (2, "negative_free_cash_flow"),
+        (2, "revenue_up_profit_down"),
+        (2, "rising_debt"),
+        (2, "shrinking_margin"),
+    ]
+
+
+def test_financial_company_has_no_cash_flow_or_debt_flags(db):
+    add(db, 3, "BANK", BAD, sic=6021)
+    flags = {r[0] for r in db.execute(
+        "SELECT flag FROM risk_flags_as_of('infinity') WHERE cik = 3")}
+    assert flags == {"revenue_up_profit_down", "shrinking_margin"}
+    assert "BANK" not in tickers(db, "max_debt_to_equity => 100")
+
+
+def test_negative_equity_blanks_ratios(conn):
+    add(conn, 4, "NEG", {**GOOD, "stockholders_equity": [-10, -10, -10]})
+    row = conn.execute("SELECT roe, debt_to_equity FROM screen()").fetchone()
+    assert row == (None, None)
+
+
+def test_older_years_keep_their_growth(db):
+    # The newest filing reporting 2022 (the 2023 10-K) has no 2021 column, so growth
+    # for 2022 must come from the 2022 10-K.
+    value = db.execute(
+        "SELECT revenue_growth FROM annual_metrics_as_of('infinity')"
+        " WHERE cik = 1 AND period_end = '2022-12-31'"
+    ).fetchone()[0]
+    assert float(value) == pytest.approx(0.2)

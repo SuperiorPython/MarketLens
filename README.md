@@ -16,12 +16,14 @@ It summarizes reported results. It is not a forecast and not investment advice.
   `facts_as_of(date)` function for point-in-time queries
 - Debt figures as reported, and total debt derived from them in SQL for
   non-financial companies
+- SQL functions for screening and risk flags, each answerable as of a past date
 - A loader that fills that database from SEC data (the web app does not read from
   it yet)
 
 ## Planned
 
-- SQL screening, industry ranking and risk flags
+- Industry ranking
+- A screener page in the web app
 - Bulk loading, indexing and query benchmarks
 
 ## Run it locally (Windows PowerShell)
@@ -62,6 +64,22 @@ cd frontend
 npm install
 npm run dev
 ```
+
+## Screening
+
+After loading companies, from `psql`
+(`docker compose exec db psql -U marketlens -d marketlens`):
+
+```sql
+SELECT ticker, revenue_growth, net_margin, growth_years
+FROM screen(min_revenue_growth => 0.05, positive_fcf => TRUE);
+
+SELECT c.ticker, r.flag, r.previous_value, r.current_value
+FROM risk_flags_as_of('infinity') r JOIN companies c USING (cik);
+```
+
+Pass `as_of => '2023-12-31'` to `screen` to use only what had been filed by then.
+Risk-flag thresholds are rules of thumb and ignore industry norms.
 
 ## Tests
 
