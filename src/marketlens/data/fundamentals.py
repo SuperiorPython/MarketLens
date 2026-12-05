@@ -35,6 +35,7 @@ METRICS: dict[str, MetricSpec] = {
             "Revenues",
             "SalesRevenueNet",
             "RevenueFromContractWithCustomerIncludingAssessedTax",
+            "RevenuesNetOfInterestExpense",  # banks and brokers
         ),
     ),
     "net_income": MetricSpec("duration", "USD", ("NetIncomeLoss", "ProfitLoss")),
@@ -57,6 +58,19 @@ METRICS: dict[str, MetricSpec] = {
             "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest",
         ),
     ),
+    # Debt is stored as reported; total debt is derived in SQL (total_debt_as_of).
+    "long_term_debt": MetricSpec("instant", "USD", ("LongTermDebt",)),  # incl. current
+    "long_term_debt_noncurrent": MetricSpec(
+        "instant", "USD", ("LongTermDebtNoncurrent", "LongTermDebtAndCapitalLeaseObligations")
+    ),
+    "long_term_debt_current": MetricSpec(
+        "instant",
+        "USD",
+        ("LongTermDebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent"),
+    ),
+    "debt_current": MetricSpec("instant", "USD", ("DebtCurrent",)),  # all current debt
+    "short_term_borrowings": MetricSpec("instant", "USD", ("ShortTermBorrowings",)),
+    "commercial_paper": MetricSpec("instant", "USD", ("CommercialPaper",)),
     "diluted_shares": MetricSpec(
         "duration", "shares", ("WeightedAverageNumberOfDilutedSharesOutstanding",)
     ),

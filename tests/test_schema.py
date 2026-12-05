@@ -74,3 +74,47 @@ def test_latest_and_first_reported_views(restated):
 def test_constraints_reject_bad_rows(restated, statement, error):
     with pytest.raises(error):
         restated.execute(statement)
+
+
+# -- total debt ------------------------------------------------------------------
+
+
+def add_debt(conn, sic=None, **values):
+    if sic:
+        conn.execute("INSERT INTO industries VALUES (%s, 'x')", (sic,))
+    conn.execute("INSERT INTO companies (cik, name, sic) VALUES (2, 'Debtor', %s)", (sic,))
+    conn.execute("INSERT INTO filings VALUES (2, 'd', '10-K', '2025-02-01')")
+    for metric, value in values.items():
+        conn.execute(
+            "INSERT INTO fact_values VALUES (2, 'd', %s, NULL, '2024-12-31', %s, 'x')",
+            (metric, value),
+        )
+    return [r[0] for r in conn.execute("SELECT total_debt FROM total_debt_latest")]
+
+
+@pytest.mark.parametrize("values,total", [
+    # split balance sheet: noncurrent + current portion + commercial paper
+    (dict(long_term_debt=78, long_term_debt_noncurrent=68, long_term_debt_current=10,
+          commercial_paper=2), [80]),
+    # all-current-debt tag wins over its parts, so nothing is counted twice
+    (dict(long_term_debt_noncurrent=18, debt_current=3, long_term_debt_current=1,
+          short_term_borrowings=2), [21]),
+    # short-term borrowings already include commercial paper
+    (dict(long_term_debt_noncurrent=10, short_term_borrowings=5, commercial_paper=4), [15]),
+    # only the combined long-term figure: current portion is already inside it
+    (dict(long_term_debt=30, long_term_debt_current=5, debt_current=5), [30]),
+    # no long-term figure at all: unknown rather than understated
+    (dict(commercial_paper=2), []),
+])
+def test_total_debt_rules(conn, values, total):
+    assert add_debt(conn, **values) == total
+
+
+def test_total_debt_excludes_financial_companies(conn):
+    assert add_debt(conn, sic=6021, long_term_debt=100) == []
+
+
+def test_total_debt_as_of_respects_filing_date(conn):
+    add_debt(conn, long_term_debt=30)
+    before = conn.execute("SELECT * FROM total_debt_as_of('2025-01-31')").fetchall()
+    assert before == []

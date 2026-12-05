@@ -14,6 +14,8 @@ It summarizes reported results. It is not a forecast and not investment advice.
 - A company report in the browser (React) backed by a FastAPI service
 - A PostgreSQL schema that keeps every filing's version of each figure, with a
   `facts_as_of(date)` function for point-in-time queries
+- Debt figures as reported, and total debt derived from them in SQL for
+  non-financial companies
 - A loader that fills that database from SEC data (the web app does not read from
   it yet)
 

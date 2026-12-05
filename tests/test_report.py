@@ -295,3 +295,17 @@ def test_summary_calls_no_strongest_or_weakest_on_all_ties():
     r = run(weak())  # growth, profitability, financial health all score 0
     assert "Strongest" not in r["summary"] and "Weakest" not in r["summary"]
     assert "growth weak, profitability weak, financial health weak" in r["summary"]
+
+
+def test_missing_twelve_month_figure_is_explained():
+    facts = strong()
+    gaap = facts["facts"]["us-gaap"]
+    for tag, rows in (("NetIncomeLoss", (30, 20)),):  # a 10-Q with income but no revenue
+        for val, year in zip(rows, (2025, 2024)):
+            gaap[tag]["units"]["USD"].append({
+                "start": f"{year}-01-01", "end": f"{year}-06-30", "val": val,
+                "filed": "2025-08-01", "form": "10-Q", "accn": "q2"})
+    r = run(facts)
+    assert r["key_figures"]["revenue"] is None
+    (n,) = dq(r, "No trailing-twelve-month figure")
+    assert "revenue" in n["text"] and "net income" not in n["text"]

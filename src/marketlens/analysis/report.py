@@ -287,6 +287,7 @@ def data_quality(
     *,
     pm: Sequence[PeriodMetrics],
     annual: dict[str, list[AnnualFact]],
+    ttm: dict | None,
     is_financial: bool,
     sic: int | None,
 ) -> list[dict]:
@@ -322,6 +323,15 @@ def data_quality(
     if restated:
         add("info", f"{restated} revenue/net income figures were later restated by more than "
                     "2%; growth uses like-for-like figures from a single filing.")
+
+    if ttm is not None and ttm.get("basis") == "ttm":
+        wanted = ["revenue", "net_income"]
+        if not is_financial:
+            wanted += ["operating_cash_flow", "capex"]
+        gaps = [METRIC_NAMES[key] for key in wanted if ttm.get(key) is None]
+        if gaps:
+            add("info", "No trailing-twelve-month figure for " + ", ".join(gaps)
+                        + ": it could not be built from the latest 10-Q.")
 
     if not is_financial:
         add("info", "Free cash flow is operating cash flow minus cash capital spending; it "
@@ -404,7 +414,7 @@ def build_report(
             "free_cash_flow": ttm["free_cash_flow"] if ttm else None,
         },
         "data_quality": data_quality(
-            pm=period_metrics, annual=annual, is_financial=is_financial, sic=sic,
+            pm=period_metrics, annual=annual, ttm=ttm, is_financial=is_financial, sic=sic,
         ),
         "method": {
             "scoring": (

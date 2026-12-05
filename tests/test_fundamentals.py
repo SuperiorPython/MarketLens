@@ -231,3 +231,7 @@ def test_stale_metric_reported_missing_not_ancient(api):
     assert body["metrics"]["operating_income"] == []
     assert "operating_income" in body["missing"]
     assert len(body["metrics"]["net_income"]) == 2
+
+
+def test_revenue_net_of_interest_expense_is_a_last_resort():
+    assert METRICS["revenue"].tags[-1] == "RevenuesNetOfInterestExpense"
