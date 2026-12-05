@@ -23,7 +23,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     res = await fetch(`${BASE}${path}`, init);
   } catch (err) {
     if ((err as Error).name === "AbortError") throw err;
-    throw new ApiError(0, `Can't reach the Meridian server at ${BASE}. Is it running?`);
+    throw new ApiError(0, `Can't reach the MarketLens server at ${BASE}. Is it running?`);
   }
 
   if (!res.ok) {

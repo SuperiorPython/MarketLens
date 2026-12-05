@@ -5,7 +5,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from meridian.data.edgar import (
+from marketlens.data.edgar import (
     clean_ticker,
     EdgarClient,
     EdgarConfigError,
@@ -13,9 +13,9 @@ from meridian.data.edgar import (
     NoFactsError,
     TickerNotFound,
 )
-from meridian.main import app, get_edgar_client
+from marketlens.main import app, get_edgar_client
 
-UA = "Meridian Tests tester@meridian-test.dev"
+UA = "MarketLens Tests tester@marketlens-test.dev"
 
 TICKERS = {
     "0": {"cik_str": 320193, "ticker": "AAPL", "title": "Apple Inc."},
@@ -84,8 +84,8 @@ def test_user_agent_header_sent(tmp_path):
     assert fake.requests[0].headers["user-agent"] == UA
 
 
-@pytest.mark.parametrize("ua", ["Meridian Research your-email@example.com",
-                                "Meridian Research unset@example.com", ""])
+@pytest.mark.parametrize("ua", ["MarketLens Research your-email@example.com",
+                                "MarketLens Research unset@example.com", ""])
 def test_placeholder_user_agent_refused(tmp_path, ua):
     client, fake = make_client(tmp_path, ua=ua)
     with pytest.raises(EdgarConfigError):
@@ -170,12 +170,12 @@ def test_company_endpoint_bad_ticker(api):
 
 
 def test_company_endpoint_placeholder_ua(tmp_path):
-    client, _ = make_client(tmp_path, ua="Meridian Research your-email@example.com")
+    client, _ = make_client(tmp_path, ua="MarketLens Research your-email@example.com")
     app.dependency_overrides[get_edgar_client] = lambda: client
     try:
         r = TestClient(app).get("/companies/AAPL")
         assert r.status_code == 503
-        assert "MERIDIAN_SEC_USER_AGENT" in r.json()["detail"]
+        assert "MARKETLENS_SEC_USER_AGENT" in r.json()["detail"]
     finally:
         app.dependency_overrides.clear()
 

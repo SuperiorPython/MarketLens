@@ -3,9 +3,9 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from meridian.data.edgar import Company, TickerNotFound
-from meridian.data.fundamentals import METRICS, extract_annual
-from meridian.main import app, get_edgar_client
+from marketlens.data.edgar import Company, TickerNotFound
+from marketlens.data.fundamentals import METRICS, extract_annual
+from marketlens.main import app, get_edgar_client
 
 REV = "RevenueFromContractWithCustomerExcludingAssessedTax"
 

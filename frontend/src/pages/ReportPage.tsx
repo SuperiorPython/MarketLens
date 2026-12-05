@@ -30,9 +30,9 @@ export function ReportPage() {
   }, [ticker]);
 
   useEffect(() => {
-    document.title = `${ticker.toUpperCase()} · Meridian`;
+    document.title = `${ticker.toUpperCase()} · MarketLens`;
     return () => {
-      document.title = "Meridian";
+      document.title = "MarketLens";
     };
   }, [ticker]);
 

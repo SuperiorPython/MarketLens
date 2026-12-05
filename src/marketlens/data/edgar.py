@@ -89,7 +89,7 @@ class EdgarClient:
         ua = self.user_agent.strip()
         if not ua or "example.com" in ua or "unset@" in ua:
             raise EdgarConfigError(
-                "Set MERIDIAN_SEC_USER_AGENT in .env to 'Your Name your@email.com' "
+                "Set MARKETLENS_SEC_USER_AGENT in .env to 'Your Name your@email.com' "
                 "(SEC requires a real contact in the User-Agent)."
             )
 

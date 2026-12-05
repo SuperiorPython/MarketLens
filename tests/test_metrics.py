@@ -17,10 +17,10 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from meridian.analysis.metrics import compute_metrics, is_financial_sic
-from meridian.data.edgar import Company, EdgarError, TickerNotFound
-from meridian.data.fundamentals import extract_annual, extract_cover_shares
-from meridian.main import app, get_edgar_client
+from marketlens.analysis.metrics import compute_metrics, is_financial_sic
+from marketlens.data.edgar import Company, EdgarError, TickerNotFound
+from marketlens.data.fundamentals import extract_annual, extract_cover_shares
+from marketlens.main import app, get_edgar_client
 
 
 def fact(end, val, filed, accn, start=None, form="10-K"):

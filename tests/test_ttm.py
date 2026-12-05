@@ -15,11 +15,11 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from meridian.analysis.metrics import ttm_summary
-from meridian.data.edgar import Company
-from meridian.data.fundamentals import extract_annual, extract_cover_shares
-from meridian.data.ttm import extract_ttm
-from meridian.main import app, get_edgar_client
+from marketlens.analysis.metrics import ttm_summary
+from marketlens.data.edgar import Company
+from marketlens.data.fundamentals import extract_annual, extract_cover_shares
+from marketlens.data.ttm import extract_ttm
+from marketlens.main import app, get_edgar_client
 
 FY_START, FY_END = "2025-01-27", "2026-01-25"
 K = dict(form="10-K", accn="k26", filed="2026-02-25")

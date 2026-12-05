@@ -24,8 +24,8 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from datetime import date
 
-from meridian.data.fundamentals import MAX_ANNUAL_DAYS, MIN_ANNUAL_DAYS, AnnualFact
-from meridian.data.ttm import TTMSnapshot
+from marketlens.data.fundamentals import MAX_ANNUAL_DAYS, MIN_ANNUAL_DAYS, AnnualFact
+from marketlens.data.ttm import TTMSnapshot
 
 FINANCIAL_SIC_MIN = 6000  # finance, banking, brokerage, insurance
 FINANCIAL_SIC_MAX = 6411

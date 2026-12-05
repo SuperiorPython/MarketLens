@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-from meridian.main import app
+from marketlens.main import app
 
 client = TestClient(app)
 

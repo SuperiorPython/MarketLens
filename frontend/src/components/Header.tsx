@@ -6,7 +6,7 @@ export function Header() {
   return (
     <header className="header">
       <Link to="/" className="brand">
-        Meridian
+        MarketLens
       </Link>
       <nav className="nav" aria-label="Main">
         <NavLink to="/" end>

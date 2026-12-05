@@ -15,14 +15,14 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from meridian.analysis.report import (
+from marketlens.analysis.report import (
     Signal,
     rating_for,
     report_from_facts,
     score_signals,
 )
-from meridian.data.edgar import Company, EdgarError, TickerNotFound
-from meridian.main import app, get_edgar_client
+from marketlens.data.edgar import Company, EdgarError, TickerNotFound
+from marketlens.main import app, get_edgar_client
 
 AS_OF = date(2026, 10, 19)
 

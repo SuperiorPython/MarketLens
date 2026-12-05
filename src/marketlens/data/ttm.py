@@ -19,7 +19,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import date
 
-from meridian.data.fundamentals import METRICS, AnnualFact
+from marketlens.data.fundamentals import METRICS, AnnualFact
 
 TTM_METRICS = ("revenue", "net_income", "operating_income", "operating_cash_flow", "capex")
 START_TOLERANCE_DAYS = 10  # YTD start vs the day after fiscal-year end

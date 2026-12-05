@@ -3,9 +3,10 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "meridian"
+name = "marketlens"
 version = "0.0.1"
-description = "Private single-user investment research tool"
+description = "Company fundamentals from SEC filings"
+readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.110",

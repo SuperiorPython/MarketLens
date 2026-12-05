@@ -4,8 +4,8 @@ from functools import lru_cache
 
 import httpx
 
-from meridian.config import get_settings
-from meridian.data.edgar import EdgarClient
+from marketlens.config import get_settings
+from marketlens.data.edgar import EdgarClient
 
 
 @lru_cache

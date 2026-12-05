@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
-from meridian.config import Settings, parse_origins
-from meridian.main import app
+from marketlens.config import Settings, parse_origins
+from marketlens.main import app
 
 client = TestClient(app)
 
@@ -13,7 +13,7 @@ def test_parse_origins():
 
 def test_leftover_env_keys_are_ignored(tmp_path):
     env = tmp_path / ".env"
-    env.write_text("MERIDIAN_API_TOKEN=old\nMERIDIAN_DB_PATH=old.db\n", encoding="utf-8")
+    env.write_text("MARKETLENS_API_TOKEN=old\nMARKETLENS_DB_PATH=old.db\n", encoding="utf-8")
     Settings(_env_file=env)  # must not raise
 
 

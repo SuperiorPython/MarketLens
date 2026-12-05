@@ -16,13 +16,13 @@ from dataclasses import asdict, dataclass
 from datetime import date
 from typing import Sequence
 
-from meridian.analysis.metrics import PeriodMetrics, compute_metrics, is_financial_sic, ttm_summary
-from meridian.data.fundamentals import (
+from marketlens.analysis.metrics import PeriodMetrics, compute_metrics, is_financial_sic, ttm_summary
+from marketlens.data.fundamentals import (
     AnnualFact,
     extract_annual,
     recent_periods,
 )
-from meridian.data.ttm import extract_ttm
+from marketlens.data.ttm import extract_ttm
 
 STRONG_CUTOFF = 67
 MODERATE_CUTOFF = 34

@@ -2,10 +2,10 @@ from datetime import date
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
-from meridian import __version__
-from meridian.config import get_settings, parse_origins
-from meridian.deps import get_edgar_client
-from meridian.data.edgar import (
+from marketlens import __version__
+from marketlens.config import get_settings, parse_origins
+from marketlens.deps import get_edgar_client
+from marketlens.data.edgar import (
     EdgarClient,
     EdgarConfigError,
     EdgarError,
@@ -13,16 +13,16 @@ from meridian.data.edgar import (
     TickerNotFound,
     clean_ticker,
 )
-from meridian.analysis.metrics import compute_metrics, is_financial_sic, ttm_summary
-from meridian.analysis.report import report_from_facts
-from meridian.data.ttm import extract_ttm
-from meridian.data.fundamentals import (
+from marketlens.analysis.metrics import compute_metrics, is_financial_sic, ttm_summary
+from marketlens.analysis.report import report_from_facts
+from marketlens.data.ttm import extract_ttm
+from marketlens.data.fundamentals import (
     extract_annual,
     extract_cover_shares,
     recent_periods,
 )
 
-app = FastAPI(title="Meridian", version=__version__)
+app = FastAPI(title="MarketLens", version=__version__)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=parse_origins(get_settings().cors_origins),
