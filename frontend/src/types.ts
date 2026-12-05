@@ -1,5 +1,5 @@
-export type CategoryKey = "growth" | "profitability" | "financial_health" | "valuation";
-export type Rating = "Strong" | "Moderate" | "Weak" | "Inexpensive" | "Elevated" | "Unavailable";
+export type CategoryKey = "growth" | "profitability" | "financial_health";
+export type Rating = "Strong" | "Moderate" | "Weak" | "Unavailable";
 
 export interface Signal {
   id: string;
@@ -26,11 +26,9 @@ export interface KeyFigures {
   latest_fiscal_year_end: string | null;
   latest_fiscal_year_available_from: string | null;
   ttm_through: string | null;
-  price_date: string | null;
-  close: number | null;
-  market_cap: number | null;
-  pe: number | null;
-  fcf_yield: number | null;
+  revenue: number | null;
+  net_income: number | null;
+  free_cash_flow: number | null;
 }
 
 export interface Report {

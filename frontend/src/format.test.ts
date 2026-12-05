@@ -2,12 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   compactMoney,
   dateLabel,
-  multiple,
-  percent,
-  price,
   ratingTone,
   signalVerdict,
-  zoneLabels,
+  ZONE_LABELS,
 } from "./format";
 
 describe("format", () => {
@@ -19,12 +16,9 @@ describe("format", () => {
     expect(compactMoney(null)).toBe("–");
   });
 
-  it("formats prices, multiples and percentages", () => {
-    expect(price(190.5)).toBe("$190.50");
-    expect(multiple(27.24)).toBe("27.2×");
-    expect(percent(0.0512)).toBe("5.1%");
-    expect(percent(-0.2, 0)).toBe("-20%");
-    expect(price(undefined)).toBe("–");
+  it("puts the minus sign before the dollar sign", () => {
+    expect(compactMoney(-1.2e9)).toBe("-$1.20B");
+    expect(compactMoney(-9500)).toBe("-$9,500");
   });
 
   it("formats dates without shifting by timezone", () => {
@@ -33,10 +27,8 @@ describe("format", () => {
     expect(dateLabel("garbage")).toBe("garbage");
   });
 
-  it("maps ratings to tones, valuation included", () => {
+  it("maps ratings to tones", () => {
     expect(ratingTone("Strong")).toBe("good");
-    expect(ratingTone("Inexpensive")).toBe("good");
-    expect(ratingTone("Elevated")).toBe("low");
     expect(ratingTone("Weak")).toBe("low");
     expect(ratingTone("Moderate")).toBe("mid");
     expect(ratingTone("Unavailable")).toBe("none");
@@ -49,8 +41,7 @@ describe("format", () => {
     expect(signalVerdict(null).text).toBe("Not scored");
   });
 
-  it("reverses zone labels for valuation only", () => {
-    expect(zoneLabels("growth")).toEqual(["Weak", "Moderate", "Strong"]);
-    expect(zoneLabels("valuation")).toEqual(["Elevated", "Moderate", "Inexpensive"]);
+  it("labels the scale zones", () => {
+    expect(ZONE_LABELS).toEqual(["Weak", "Moderate", "Strong"]);
   });
 });

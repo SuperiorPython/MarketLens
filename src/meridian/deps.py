@@ -6,12 +6,6 @@ import httpx
 
 from meridian.config import get_settings
 from meridian.data.edgar import EdgarClient
-from meridian.data.prices import PriceService, YFinanceProvider
-
-
-@lru_cache
-def get_price_service() -> PriceService:
-    return PriceService(YFinanceProvider(), get_settings().cache_dir / "prices")
 
 
 @lru_cache

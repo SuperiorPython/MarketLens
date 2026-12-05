@@ -1,12 +1,14 @@
-import { compactMoney, dateLabel, multiple, percent, price } from "../format";
+import { compactMoney, dateLabel } from "../format";
 import type { KeyFigures as Figures } from "../types";
 
 export function KeyFigures({ figures }: { figures: Figures }) {
+  const period = figures.ttm_through
+    ? `twelve months to ${dateLabel(figures.ttm_through)}`
+    : "latest fiscal year";
   const items: [string, string, string?][] = [
-    ["Share price", price(figures.close), figures.price_date ? `on ${dateLabel(figures.price_date)}` : undefined],
-    ["Market value", compactMoney(figures.market_cap)],
-    ["Price to earnings", multiple(figures.pe)],
-    ["Free cash flow yield", percent(figures.fcf_yield)],
+    ["Revenue", compactMoney(figures.revenue), period],
+    ["Net income", compactMoney(figures.net_income), period],
+    ["Free cash flow", compactMoney(figures.free_cash_flow), period],
     [
       "Latest fiscal year",
       dateLabel(figures.latest_fiscal_year_end),
@@ -14,7 +16,6 @@ export function KeyFigures({ figures }: { figures: Figures }) {
         ? `filed ${dateLabel(figures.latest_fiscal_year_available_from)}`
         : undefined,
     ],
-    ["Trailing twelve months", figures.ttm_through ? `to ${dateLabel(figures.ttm_through)}` : "Not available"],
   ];
   return (
     <dl className="figures">

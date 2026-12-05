@@ -5,7 +5,7 @@ import { CategorySection } from "../components/CategorySection";
 import { KeyFigures } from "../components/KeyFigures";
 import type { CategoryKey, Report } from "../types";
 
-const ORDER: CategoryKey[] = ["growth", "profitability", "financial_health", "valuation"];
+const ORDER: CategoryKey[] = ["growth", "profitability", "financial_health"];
 
 type State =
   | { status: "loading" }
@@ -41,7 +41,7 @@ export function ReportPage() {
       <section className="reading" aria-live="polite">
         <h1 className="title">{ticker.toUpperCase()}</h1>
         <p className="muted">
-          Reading filings and prices. The first lookup of a company can take several seconds; later ones
+          Reading filings. The first lookup of a company can take several seconds; later ones
           are quick.
         </p>
       </section>
@@ -89,7 +89,7 @@ export function ReportPage() {
       <p className="muted small hint">Open a rating to see the numbers and the rule behind it.</p>
       <div className="categories">
         {ORDER.map((key) => (
-          <CategorySection key={key} id={key} category={report.categories[key]} />
+          <CategorySection key={key} category={report.categories[key]} />
         ))}
       </div>
 

@@ -1,4 +1,4 @@
-import type { CategoryKey, Rating } from "./types";
+import type { Rating } from "./types";
 
 const DASH = "–";
 
@@ -10,22 +10,11 @@ export function compactMoney(n: number | null | undefined): string {
     [1e9, "B"],
     [1e6, "M"],
   ];
+  const sign = n < 0 ? "-" : "";
   for (const [size, suffix] of units) {
-    if (abs >= size) return `$${(n / size).toFixed(2)}${suffix}`;
+    if (abs >= size) return `${sign}$${(abs / size).toFixed(2)}${suffix}`;
   }
-  return `$${Math.round(n).toLocaleString("en-US")}`;
-}
-
-export function price(n: number | null | undefined): string {
-  return n == null ? DASH : `$${n.toFixed(2)}`;
-}
-
-export function multiple(n: number | null | undefined): string {
-  return n == null ? DASH : `${n.toFixed(1)}×`;
-}
-
-export function percent(n: number | null | undefined, digits = 1): string {
-  return n == null ? DASH : `${(n * 100).toFixed(digits)}%`;
+  return `${sign}$${Math.round(abs).toLocaleString("en-US")}`;
 }
 
 export function dateLabel(iso: string | null | undefined): string {
@@ -45,12 +34,10 @@ export type Tone = "good" | "mid" | "low" | "none";
 export function ratingTone(rating: Rating): Tone {
   switch (rating) {
     case "Strong":
-    case "Inexpensive":
       return "good";
     case "Moderate":
       return "mid";
     case "Weak":
-    case "Elevated":
       return "low";
     default:
       return "none";
@@ -64,13 +51,8 @@ export function signalVerdict(points: number | null): { text: string; tone: Tone
   return { text: "Misses the rule", tone: "low" };
 }
 
-/** Labels for the low / middle / high zones of a 0-100 scale. A high valuation
- * score means less expensive, so its zones read the other way round. */
-export function zoneLabels(key: CategoryKey): [string, string, string] {
-  return key === "valuation"
-    ? ["Elevated", "Moderate", "Inexpensive"]
-    : ["Weak", "Moderate", "Strong"];
-}
+/** Labels for the low / middle / high zones of a 0-100 scale. */
+export const ZONE_LABELS = ["Weak", "Moderate", "Strong"] as const;
 
 /** Matches the API's cutoffs: 34+ is the middle band, 67+ the top. */
 export const MODERATE_CUTOFF = 34;

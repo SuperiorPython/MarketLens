@@ -1,30 +1,25 @@
 """Plain-English company report built from transparent, rule-based signals.
 
 Principles
-- No single overall score and no buy/sell verdict. Four category ratings, each the
+- No single overall score and no buy/sell verdict. Three category ratings, each the
   average of visible signals; every signal shows its value, its rule and its points.
 - A category needs at least MIN_SIGNALS scored signals, otherwise it is "Unavailable"
   rather than a rating built on one data point.
-- The thresholds are rules of thumb that ignore industry norms (a P/E above 25 flags
-  most high-growth companies; banks are scored differently). They are exposed in each
+- The thresholds are rules of thumb that ignore industry norms (a 15% margin is
+  routine in software and rare in retail; banks are scored differently). They are exposed in each
   signal's `rule` text so they can be judged, and changed, rather than trusted.
 - Data-quality notes sit next to the numbers they affect.
 """
 from __future__ import annotations
 
-import statistics
 from dataclasses import asdict, dataclass
 from datetime import date
 from typing import Sequence
 
-import pandas as pd
-
 from meridian.analysis.metrics import PeriodMetrics, compute_metrics, is_financial_sic, ttm_summary
-from meridian.analysis.valuation import compute_valuation, current_valuation
 from meridian.data.fundamentals import (
     AnnualFact,
     extract_annual,
-    extract_cover_shares,
     recent_periods,
 )
 from meridian.data.ttm import extract_ttm
@@ -37,13 +32,11 @@ CATEGORY_TITLES = {
     "growth": "Growth",
     "profitability": "Profitability",
     "financial_health": "Financial health",
-    "valuation": "Valuation",
 }
-CATEGORY_LABELS = {  # (high, middle, low); for valuation, high score = less expensive
+CATEGORY_LABELS = {  # (high, middle, low)
     "growth": ("Strong", "Moderate", "Weak"),
     "profitability": ("Strong", "Moderate", "Weak"),
     "financial_health": ("Strong", "Moderate", "Weak"),
-    "valuation": ("Inexpensive", "Moderate", "Elevated"),
 }
 METRIC_NAMES = {
     "revenue": "revenue",
@@ -57,8 +50,8 @@ METRIC_NAMES = {
 }
 CASH_FLOW_METRICS = {"operating_income", "operating_cash_flow", "capex"}
 DISCLAIMER = (
-    "This summarizes reported financials and the current price. It is not a forecast, "
-    "and it is not investment advice."
+    "This summarizes reported financials. It is not a forecast, and it is not "
+    "investment advice."
 )
 
 
@@ -287,50 +280,6 @@ def health_signals(
     return sigs
 
 
-def valuation_signals(
-    current: dict | None, valuation_points: Sequence, is_financial: bool
-) -> list[Signal]:
-    if current is None:
-        return []
-    basis = "trailing twelve months" if current.get("basis") == "ttm" else "latest fiscal year"
-    sigs: list[Signal] = []
-
-    pe = current.get("pe")
-    if pe is not None:
-        sigs.append(Signal(
-            "pe", "Price to earnings", pe, _tier_low(pe, 15, 25),
-            f"P/E is {pe:.1f} on {basis} earnings.",
-            "15 or below inexpensive; 15-25 moderate; above 25 elevated "
-            "(ignores growth and industry norms)",
-        ))
-    else:
-        sigs.append(Signal(
-            "pe", "Price to earnings", None, None,
-            f"No positive earnings over the {basis}, so P/E is not meaningful.",
-            "not scored",
-        ))
-
-    fy = current.get("fcf_yield")
-    if not is_financial and fy is not None:
-        sigs.append(Signal(
-            "fcf_yield", "Free cash flow yield", fy, _tier(fy, 0.05, 0.02),
-            f"Free cash flow yield is {_pct(fy)} of market value.",
-            "5% or more inexpensive; 2-5% moderate; below 2% elevated",
-        ))
-
-    history = [p.pe for p in valuation_points if getattr(p, "pe", None) is not None]
-    if pe is not None and len(history) >= 3:
-        median = statistics.median(history)
-        ratio = pe / median
-        sigs.append(Signal(
-            "pe_vs_history", "P/E versus own history", ratio, _tier_low(ratio, 0.8, 1.2),
-            f"Current P/E is {ratio * 100:.0f}% of its median ({median:.1f}) over "
-            f"the last {len(history)} years.",
-            "80% of median or below inexpensive; 80-120% moderate; above 120% elevated",
-        ))
-    return sigs
-
-
 # -- data quality ------------------------------------------------------------
 
 
@@ -338,13 +287,8 @@ def data_quality(
     *,
     pm: Sequence[PeriodMetrics],
     annual: dict[str, list[AnnualFact]],
-    val_points: Sequence,
-    current: dict | None,
-    ttm: dict | None,
     is_financial: bool,
     sic: int | None,
-    as_of: date,
-    price_error: str | None,
 ) -> list[dict]:
     notes: list[dict] = []
 
@@ -379,25 +323,6 @@ def data_quality(
         add("info", f"{restated} revenue/net income figures were later restated by more than "
                     "2%; growth uses like-for-like figures from a single filing.")
 
-    if price_error:
-        add("warn", f"Price data unavailable ({price_error}), so valuation is not rated.")
-    elif current is None:
-        add("warn", "Valuation unavailable: no price history or no share count for this company.")
-    else:
-        if current.get("basis") == "ttm":
-            add("info", f"Valuation uses trailing-twelve-month earnings through {current['through']}.")
-        elif current.get("stale_days", 0) > 180:
-            add("warn", f"Valuation uses annual earnings that are {current['stale_days']} days old; "
-                        "a more recent quarter has likely been reported.")
-        if current.get("shares_source") == "diluted_average":
-            add("warn", "Share count is a weighted average, not the cover-page count; "
-                        "market value is approximate.")
-        age = (as_of - date.fromisoformat(current["price_date"])).days
-        if age > 7:
-            add("warn", f"Latest price is {age} days old (as of {current['price_date']}).")
-        else:
-            add("info", f"Price as of {current['price_date']}.")
-
     if not is_financial:
         add("info", "Free cash flow is operating cash flow minus cash capital spending; it "
                     "excludes assets acquired through finance leases.")
@@ -417,8 +342,7 @@ def _summary(name: str, ticker: str, cats: dict) -> str:
         parts.append(f"{CATEGORY_TITLES[key].lower()} "
                      + ("not rated (insufficient data)" if rating == "Unavailable" else rating.lower()))
     text = f"{name} ({ticker}): " + ", ".join(parts) + "."
-    rated = {k: cats[k]["score"] for k in ("growth", "profitability", "financial_health")
-             if cats[k]["score"] is not None}
+    rated = {k: cats[k]["score"] for k in CATEGORY_TITLES if cats[k]["score"] is not None}
     if len(rated) >= 2 and max(rated.values()) != min(rated.values()):
         tops = [k for k, v in rated.items() if v == max(rated.values())]
         bottoms = [k for k, v in rated.items() if v == min(rated.values())]
@@ -442,17 +366,13 @@ def build_report(
     is_financial: bool,
     annual: dict[str, list[AnnualFact]],
     period_metrics: Sequence[PeriodMetrics],
-    valuation_points: Sequence,
-    current: dict | None,
     ttm: dict | None,
     as_of: date,
-    price_error: str | None = None,
 ) -> dict:
     signals = {
         "growth": growth_signals(period_metrics),
         "profitability": profitability_signals(period_metrics, ttm),
         "financial_health": health_signals(period_metrics, annual, ttm, is_financial),
-        "valuation": valuation_signals(current, valuation_points, is_financial),
     }
     cats = {}
     for key, sigs in signals.items():
@@ -479,16 +399,12 @@ def build_report(
             "latest_fiscal_year_end": last.period_end.isoformat() if last else None,
             "latest_fiscal_year_available_from": last.available_from.isoformat() if last else None,
             "ttm_through": ttm["through"] if ttm and ttm.get("basis") == "ttm" else None,
-            "price_date": current["price_date"] if current else None,
-            "close": current["close"] if current else None,
-            "market_cap": current["market_cap"] if current else None,
-            "pe": current["pe"] if current else None,
-            "fcf_yield": current["fcf_yield"] if current else None,
+            "revenue": ttm["revenue"] if ttm else None,
+            "net_income": ttm["net_income"] if ttm else None,
+            "free_cash_flow": ttm["free_cash_flow"] if ttm else None,
         },
         "data_quality": data_quality(
-            pm=period_metrics, annual=annual, val_points=valuation_points,
-            current=current, ttm=ttm, is_financial=is_financial, sic=sic,
-            as_of=as_of, price_error=price_error,
+            pm=period_metrics, annual=annual, is_financial=is_financial, sic=sic,
         ),
         "method": {
             "scoring": (
@@ -504,7 +420,6 @@ def build_report(
 
 def report_from_facts(
     facts: dict,
-    prices: pd.DataFrame,
     *,
     ticker: str,
     cik: int | None = None,
@@ -512,9 +427,8 @@ def report_from_facts(
     sic_description: str | None = None,
     years: int = 10,
     as_of: date | None = None,
-    price_error: str | None = None,
 ) -> dict:
-    """Everything between raw SEC facts + prices and the finished report."""
+    """Everything between raw SEC facts and the finished report."""
     as_of = as_of or date.today()
     financial = is_financial_sic(sic)
     annual = extract_annual(facts)
@@ -522,14 +436,6 @@ def report_from_facts(
     ttm_snapshot = extract_ttm(facts, annual)
 
     period_metrics = [m for m in compute_metrics(annual, financial) if m.period_end in window]
-    val_points = [
-        p for p in compute_valuation(annual, extract_cover_shares(facts), prices, financial)
-        if p.period_end in window
-    ]
-    current = current_valuation(
-        annual, extract_cover_shares(facts, forms=("10-K", "10-Q")), prices,
-        financial, ttm_snapshot,
-    )
     return build_report(
         ticker=ticker,
         entity_name=facts.get("entityName"),
@@ -539,9 +445,6 @@ def report_from_facts(
         is_financial=financial,
         annual=annual,
         period_metrics=period_metrics,
-        valuation_points=val_points,
-        current=current,
         ttm=ttm_summary(ttm_snapshot, financial),
         as_of=as_of,
-        price_error=price_error,
     )

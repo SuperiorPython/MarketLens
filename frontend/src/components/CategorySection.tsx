@@ -1,8 +1,8 @@
 import { ratingTone, signalVerdict } from "../format";
-import type { Category, CategoryKey } from "../types";
+import type { Category } from "../types";
 import { RatingScale } from "./RatingScale";
 
-export function CategorySection({ id, category }: { id: CategoryKey; category: Category }) {
+export function CategorySection({ category }: { category: Category }) {
   const tone = ratingTone(category.rating);
   const scored = category.signals.filter((s) => s.points !== null).length;
   return (
@@ -18,7 +18,7 @@ export function CategorySection({ id, category }: { id: CategoryKey; category: C
           </span>
         </span>
         <span className={`rating tone-${tone}`}>{category.rating}</span>
-        <RatingScale categoryKey={id} rating={category.rating} score={category.score} />
+        <RatingScale rating={category.rating} score={category.score} />
       </summary>
       {category.signals.length === 0 ? (
         <p className="muted">No signals could be computed from the available filings.</p>

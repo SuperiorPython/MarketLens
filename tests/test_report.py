@@ -7,14 +7,11 @@ STRONG  revenue +20%/yr, net margin 20%, operating margin 25%, OCF = 1.2x net in
            except margin trend, flat at 0 change = 0.5 -> profitability 3.5/4 = 88).
 WEAK    revenue -2% to -4%/yr, net income sliding to losses, liabilities 4x equity.
         -> growth, profitability, financial health all Weak (score 0).
-        Net income growth is unscored (prior-year base negative); valuation has only
-        one scored signal (negative FCF yield) so it is Unavailable.
+        Net income growth is unscored (prior-year base negative).
 Score arithmetic: points [1, .5, 0, 1] -> mean .625 -> 63 -> Moderate.
 """
 from datetime import date
-from types import SimpleNamespace
 
-import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
@@ -23,11 +20,9 @@ from meridian.analysis.report import (
     rating_for,
     report_from_facts,
     score_signals,
-    valuation_signals,
 )
 from meridian.data.edgar import Company, EdgarError, TickerNotFound
-from meridian.data.prices import NoDataError, ProviderError
-from meridian.main import app, get_edgar_client, get_price_service
+from meridian.main import app, get_edgar_client
 
 AS_OF = date(2026, 10, 19)
 
@@ -98,16 +93,9 @@ def weak():
     )
 
 
-def prices(close=10.0, end="2026-10-16"):
-    idx = pd.bdate_range("2019-06-03", end, name="date")
-    return pd.DataFrame({"open": close, "high": close, "low": close, "close": close,
-                         "adj_close": close, "volume": 1.0, "split": 0.0}, index=idx)
-
-
-def run(facts, px=None, sic=7372, **kw):
+def run(facts, sic=7372):
     return report_from_facts(
-        facts, prices() if px is None else px, ticker="ACME", cik=1, sic=sic,
-        sic_description="x", as_of=AS_OF, **kw,
+        facts, ticker="ACME", cik=1, sic=sic, sic_description="x", as_of=AS_OF,
     )
 
 
@@ -135,9 +123,7 @@ def test_rating_cutoffs_and_labels():
     assert rating_for("growth", 66) == "Moderate"
     assert rating_for("growth", 34) == "Moderate"
     assert rating_for("growth", 33) == "Weak"
-    assert rating_for("valuation", 90) == "Inexpensive"
-    assert rating_for("valuation", 10) == "Elevated"
-    assert rating_for("valuation", None) == "Unavailable"
+    assert rating_for("growth", None) == "Unavailable"
 
 
 # -- scenarios -----------------------------------------------------------------
@@ -167,9 +153,6 @@ def test_weak_company():
     assert sig(r, "financial_health", "leverage")["value"] == pytest.approx(4.0)
     assert sig(r, "financial_health", "earnings_stability")["finding"] == \
         "Net income was positive in 3 of the last 6 years."
-    # P/E not meaningful (losses) and one scored signal -> not rated
-    assert sig(r, "valuation", "pe")["points"] is None
-    assert r["categories"]["valuation"]["rating"] == "Unavailable"
     assert not any(x["id"] == "cash_conversion" for x in cats["financial_health"]["signals"])
 
 
@@ -179,7 +162,6 @@ def test_financial_company_skips_cash_flow_signals():
     ids = [x["id"] for x in r["categories"]["financial_health"]["signals"]]
     assert "leverage" not in ids and "fcf_margin" not in ids and "financial_company" in ids
     assert r["categories"]["financial_health"]["rating"] == "Unavailable"
-    assert not any(x["id"] == "fcf_yield" for x in r["categories"]["valuation"]["signals"])
     assert any("Financial company" in n["text"] for n in r["data_quality"])
 
 
@@ -195,38 +177,26 @@ def test_summary_text():
     assert "not investment advice" in r["method"]["disclaimer"]
 
 
-# -- valuation signals -----------------------------------------------------------
+# -- key figures -----------------------------------------------------------------
 
 
-def pts(*pes):
-    return [SimpleNamespace(pe=p) for p in pes]
+def test_key_figures_come_from_filings():
+    k = run(strong())["key_figures"]
+    assert k["revenue"] == pytest.approx(249)
+    assert k["net_income"] == pytest.approx(49.8)
+    assert k["free_cash_flow"] == pytest.approx(49.8 * 1.2 - 249 * 0.05)
+    assert k["ttm_through"] is None  # no 10-Q, so these are fiscal-year figures
 
 
-def test_valuation_inexpensive():
-    sigs = valuation_signals({"basis": "ttm", "pe": 12.0, "fcf_yield": 0.06}, pts(20, 20, 20, 20), False)
-    assert [x.points for x in sigs] == [1.0, 1.0, 1.0]
-    assert score_signals(sigs) == 100
-    assert [x.value for x in sigs][2] == pytest.approx(0.6)
+def test_financial_company_has_no_free_cash_flow_figure():
+    assert run(strong(), sic=6021)["key_figures"]["free_cash_flow"] is None
 
 
-def test_valuation_elevated():
-    sigs = valuation_signals({"basis": "ttm", "pe": 40.0, "fcf_yield": 0.01}, pts(30, 30, 30, 30), False)
-    assert [x.points for x in sigs] == [0.0, 0.0, 0.0]
-    assert rating_for("valuation", score_signals(sigs)) == "Elevated"
-
-
-def test_valuation_moderate_and_history_needs_three_points():
-    sigs = valuation_signals({"basis": "annual", "pe": 20.0, "fcf_yield": 0.03}, pts(20, 20, 20), False)
-    assert [x.points for x in sigs] == [0.5, 0.5, 0.5]
-    assert score_signals(sigs) == 50
-    short = valuation_signals({"basis": "annual", "pe": 20.0, "fcf_yield": 0.03}, pts(20, 20), False)
-    assert [x.id for x in short] == ["pe", "fcf_yield"]
-
-
-def test_valuation_without_current_or_earnings():
-    assert valuation_signals(None, pts(10, 10, 10), False) == []
-    sigs = valuation_signals({"basis": "ttm", "pe": None, "fcf_yield": 0.06}, [], False)
-    assert sigs[0].points is None and "not meaningful" in sigs[0].finding
+def test_report_has_no_price_based_content():
+    r = run(strong())
+    assert set(r["categories"]) == {"growth", "profitability", "financial_health"}
+    assert not {"close", "market_cap", "pe", "fcf_yield", "price_date"} & set(r["key_figures"])
+    assert not any("price" in n["text"].lower() for n in r["data_quality"])
 
 
 # -- data quality ----------------------------------------------------------------
@@ -240,25 +210,6 @@ def test_limited_history_warning():
     r = run(company(revenue=[100, 110, 121], ni=[10, 11, 12.1]))
     (n,) = dq(r, "Limited history")
     assert n["level"] == "warn"
-
-
-def test_stale_annual_valuation_warning():
-    (n,) = dq(run(strong()), "days old")
-    assert n["level"] == "warn" and "654 days" in n["text"]  # 2024-12-31 -> 2026-10-16
-
-
-def test_price_error_degrades_valuation_only():
-    r = run(strong(), px=pd.DataFrame(), price_error="boom")
-    assert r["categories"]["valuation"]["rating"] == "Unavailable"
-    assert r["categories"]["growth"]["rating"] == "Strong"
-    (n,) = dq(r, "Price data unavailable (boom)")
-    assert n["level"] == "warn"
-
-
-def test_old_price_warning():
-    r = run(strong(), px=prices(end="2026-09-01"))
-    (n,) = dq(r, "Latest price is")
-    assert "48 days old" in n["text"] and n["level"] == "warn"
 
 
 def test_missing_metric_note_and_skipped_signal():
@@ -275,13 +226,6 @@ def test_restatement_note():
          "form": "10-K", "accn": "late"})
     (n,) = dq(run(facts), "restated")
     assert n["text"].startswith("1 revenue")
-
-
-def test_diluted_share_fallback_warning():
-    facts = strong(cover=None, diluted=[1000] * 6)
-    r = run(facts)
-    assert dq(r, "weighted average")
-    assert r["key_figures"]["market_cap"] == pytest.approx(10_000)
 
 
 def test_sector_unknown_warning():
@@ -315,21 +259,10 @@ class StubEdgar:
         return 7372, "Software"
 
 
-class StubPrices:
-    def __init__(self, error=None):
-        self.error = error
-
-    def get_history(self, ticker, start=None, end=None):
-        if self.error:
-            raise self.error
-        return prices()
-
-
 @pytest.fixture
 def use():
-    def _use(edgar=None, px=None):
+    def _use(edgar=None):
         app.dependency_overrides[get_edgar_client] = lambda: edgar or StubEdgar(strong())
-        app.dependency_overrides[get_price_service] = lambda: px or StubPrices()
         return TestClient(app)
 
     yield _use
@@ -339,19 +272,10 @@ def use():
 def test_report_endpoint(use):
     body = use().get("/report/acme").json()
     assert body["ticker"] == "ACME" and body["is_financial"] is False
-    assert set(body["categories"]) == {"growth", "profitability", "financial_health", "valuation"}
+    assert set(body["categories"]) == {"growth", "profitability", "financial_health"}
     assert body["categories"]["growth"]["rating"] == "Strong"
-    assert body["key_figures"]["close"] == 10.0
+    assert body["key_figures"]["revenue"] == pytest.approx(249)
     assert body["method"]["disclaimer"]
-
-
-@pytest.mark.parametrize("error", [ProviderError("boom"), NoDataError("none")])
-def test_report_endpoint_survives_price_failure(use, error):
-    r = use(px=StubPrices(error)).get("/report/acme")
-    assert r.status_code == 200
-    body = r.json()
-    assert body["categories"]["valuation"]["rating"] == "Unavailable"
-    assert any("Price data unavailable" in n["text"] for n in body["data_quality"])
 
 
 def test_report_endpoint_survives_sic_failure(use):
@@ -371,4 +295,3 @@ def test_summary_calls_no_strongest_or_weakest_on_all_ties():
     r = run(weak())  # growth, profitability, financial health all score 0
     assert "Strongest" not in r["summary"] and "Weakest" not in r["summary"]
     assert "growth weak, profitability weak, financial health weak" in r["summary"]
-    assert "valuation not rated (insufficient data)" in r["summary"]

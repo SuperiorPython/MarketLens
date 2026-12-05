@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,6 +22,7 @@ TICKERS_TTL_SECONDS = 7 * 24 * 60 * 60
 FACTS_TTL_SECONDS = 24 * 60 * 60
 # SEC's limit is 10 requests/second; stay safely under it.
 MIN_INTERVAL_SECONDS = 0.11
+TICKER_RE = re.compile(r"^[A-Z0-9.\-]{1,10}$")
 
 
 class EdgarError(Exception):
@@ -37,6 +39,13 @@ class TickerNotFound(EdgarError):
 
 class NoFactsError(EdgarError):
     """Company exists but has no XBRL company facts."""
+
+
+def clean_ticker(ticker: str) -> str:
+    t = ticker.strip().upper()
+    if not TICKER_RE.match(t):
+        raise ValueError(f"invalid ticker: {ticker!r}")
+    return t
 
 
 @dataclass(frozen=True)

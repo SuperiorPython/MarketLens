@@ -9,22 +9,17 @@
     op. cash = 90  +  60 - 40  = 110
     capex    = 12  +   8 -  5  = 15      -> FCF = 95
   Equity at 2026-07-26 = 160 (from the 10-Q balance sheet).
-  Valuation: 1,000 cover shares x $10 = $10,000 market cap
-    TTM P/E = 10,000/125 = 80 ; annual P/E = 10,000/100 = 100 ; P/S = 10,000/240
-    P/B = 10,000/160 = 62.5 ; FCF yield = 95/10,000 = 0.0095
 """
 from datetime import date
 
-import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
 from meridian.analysis.metrics import ttm_summary
-from meridian.analysis.valuation import current_valuation
 from meridian.data.edgar import Company
 from meridian.data.fundamentals import extract_annual, extract_cover_shares
 from meridian.data.ttm import extract_ttm
-from meridian.main import app, get_edgar_client, get_price_service
+from meridian.main import app, get_edgar_client
 
 FY_START, FY_END = "2025-01-27", "2026-01-25"
 K = dict(form="10-K", accn="k26", filed="2026-02-25")
@@ -168,41 +163,7 @@ def test_cover_shares_forms_option():
     assert [c.value for c in both] == [990.0, 1000.0]
 
 
-# -- valuation / endpoints ---------------------------------------------------
-
-
-def prices(close=10.0):
-    idx = pd.bdate_range("2026-02-02", "2026-10-19", name="date")
-    return pd.DataFrame({"open": close, "high": close, "low": close, "close": close,
-                         "adj_close": close, "volume": 1.0, "split": 0.0}, index=idx)
-
-
-def current(facts, ttm=True):
-    annual = extract_annual(facts)
-    return current_valuation(
-        annual, extract_cover_shares(facts, forms=("10-K", "10-Q")), prices(),
-        ttm=extract_ttm(facts, annual) if ttm else None,
-    )
-
-
-def test_current_valuation_uses_ttm_and_latest_quarterly_shares():
-    cur = current(build())
-    assert cur["basis"] == "ttm"
-    assert cur["through"] == "2026-07-26"
-    assert cur["market_cap"] == pytest.approx(10_000)  # 1,000 (10-Q cover) x $10
-    assert cur["pe"] == pytest.approx(80)
-    assert cur["annual_pe"] == pytest.approx(100)
-    assert cur["ps"] == pytest.approx(10_000 / 240)
-    assert cur["pb"] == pytest.approx(62.5)
-    assert cur["fcf_yield"] == pytest.approx(0.0095)
-    assert cur["stale_days"] == (date(2026, 10, 19) - date(2026, 7, 26)).days
-
-
-def test_current_valuation_annual_when_ttm_not_given():
-    cur = current(build(), ttm=False)
-    assert cur["basis"] == "annual"
-    assert cur["pe"] == pytest.approx(100)
-    assert cur["through"] == "2026-01-25"
+# -- endpoints ----------------------------------------------------------------
 
 
 class StubEdgar:
@@ -219,24 +180,11 @@ class StubEdgar:
         return 7372, "Software"
 
 
-class StubPrices:
-    def get_history(self, ticker, start=None, end=None):
-        return prices()
-
-
 @pytest.fixture
 def client():
     app.dependency_overrides[get_edgar_client] = lambda: StubEdgar(build())
-    app.dependency_overrides[get_price_service] = lambda: StubPrices()
     yield TestClient(app)
     app.dependency_overrides.clear()
-
-
-def test_valuation_endpoint_reports_ttm(client):
-    cur = client.get("/valuation/acme").json()["current"]
-    assert cur["basis"] == "ttm"
-    assert cur["pe"] == pytest.approx(80)
-    assert cur["annual_pe"] == pytest.approx(100)
 
 
 def test_analysis_endpoint_has_ttm_block(client):

@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from meridian.data.edgar import (
+    clean_ticker,
     EdgarClient,
     EdgarConfigError,
     EdgarError,
@@ -187,3 +188,13 @@ def test_get_sic_and_cached(tmp_path):
     sub = [r for r in fake.requests if "submissions" in str(r.url)]
     assert len(sub) == 1
     assert str(sub[0].url).endswith("CIK0000320193.json")
+
+
+@pytest.mark.parametrize("bad", ["../etc/passwd", "AA PL", "", "A" * 11, "AAPL/../x"])
+def test_invalid_ticker_rejected(bad):
+    with pytest.raises(ValueError):
+        clean_ticker(bad)
+
+
+def test_ticker_is_trimmed_and_uppercased():
+    assert clean_ticker(" brk-b ") == "BRK-B"

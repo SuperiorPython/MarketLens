@@ -1,18 +1,10 @@
-import { MODERATE_CUTOFF, STRONG_CUTOFF, ratingTone, zoneLabels } from "../format";
-import type { CategoryKey, Rating } from "../types";
+import { MODERATE_CUTOFF, STRONG_CUTOFF, ratingTone, ZONE_LABELS } from "../format";
+import type { Rating } from "../types";
 
 /** A 0-100 scale with the two cutoffs marked, so a score is read against the rule
  * that produced the label rather than as a bare number. */
-export function RatingScale({
-  categoryKey,
-  rating,
-  score,
-}: {
-  categoryKey: CategoryKey;
-  rating: Rating;
-  score: number | null;
-}) {
-  const [low, mid, high] = zoneLabels(categoryKey);
+export function RatingScale({ rating, score }: { rating: Rating; score: number | null }) {
+  const [low, mid, high] = ZONE_LABELS;
   const tone = ratingTone(rating);
   const label =
     score === null ? "Not enough data to rate" : `Score ${score} out of 100, rated ${rating}`;

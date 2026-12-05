@@ -1,31 +1,25 @@
 from datetime import date
-import pandas as pd
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 
 from meridian import __version__
 from meridian.config import get_settings, parse_origins
-from meridian.deps import get_edgar_client, get_price_service
+from meridian.deps import get_edgar_client
 from meridian.data.edgar import (
     EdgarClient,
     EdgarConfigError,
     EdgarError,
     NoFactsError,
     TickerNotFound,
+    clean_ticker,
 )
 from meridian.analysis.metrics import compute_metrics, is_financial_sic, ttm_summary
-from meridian.analysis.valuation import compute_valuation, current_valuation
 from meridian.analysis.report import report_from_facts
 from meridian.data.ttm import extract_ttm
 from meridian.data.fundamentals import (
     extract_annual,
     extract_cover_shares,
     recent_periods,
-)
-from meridian.data.prices import (
-    NoDataError,
-    PriceService,
-    ProviderError,
 )
 
 app = FastAPI(title="Meridian", version=__version__)
@@ -46,7 +40,7 @@ def edgar_http_error(exc: EdgarError) -> HTTPException:
 def load_company(ticker: str, client: EdgarClient):
     """Validate the ticker, then fetch the SEC company record and facts."""
     try:
-        ticker = PriceService.clean_ticker(ticker)
+        ticker = clean_ticker(ticker)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
     try:
@@ -60,28 +54,6 @@ def load_company(ticker: str, client: EdgarClient):
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "version": __version__, "env": get_settings().env}
-
-
-@app.get("/prices/{ticker}")
-def prices(
-    ticker: str,
-    start: date | None = None,
-    end: date | None = None,
-    service: PriceService = Depends(get_price_service),
-) -> dict:
-    try:
-        df = service.get_history(ticker, start, end)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
-    except NoDataError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
-    except ProviderError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
-
-    out = df.reset_index()
-    out["date"] = out["date"].dt.strftime("%Y-%m-%d")
-    rows = out.astype(object).where(out.notna(), None).to_dict("records")
-    return {"ticker": service.clean_ticker(ticker), "count": len(rows), "rows": rows}
 
 
 @app.get("/companies/{ticker}")
@@ -208,84 +180,13 @@ def analysis(
     }
 
 
-VALUATION_NOTES = [
-    "Market cap = shares x price on the first trading day on or after the 10-K "
-    "filing date (point-in-time: no price from before the numbers were public).",
-    "Shares are the 10-K cover-page count converted to today's split basis so they "
-    "match Yahoo's split-adjusted prices; split_factor shows the adjustment applied. "
-    "Where no cover count exists, weighted-average diluted shares are used "
-    "(shares_source = diluted_average).",
-    "Prices are split-adjusted but not dividend-adjusted. price_then is the actual "
-    "closing price that day.",
-    "Per-year ratios use that fiscal year's annual figures. The current block uses "
-    "trailing-twelve-month figures when a newer 10-Q exists (basis = ttm, with the "
-    "latest 10-Q cover-page share count and balance sheet); annual_pe is kept for "
-    "comparison.",
-]
-
-
-@app.get("/valuation/{ticker}")
-def valuation(
-    ticker: str,
-    years: int = Query(10, ge=1, le=50),
-    client: EdgarClient = Depends(get_edgar_client),
-    price_service: PriceService = Depends(get_price_service),
-) -> dict:
-    ticker, comp, facts = load_company(ticker, client)
-    try:
-        prices = price_service.get_history(ticker)
-    except NoDataError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
-    except ProviderError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
-    try:
-        sic, _ = client.get_sic(comp)
-    except EdgarError:
-        sic = None
-
-    financial = is_financial_sic(sic)
-    notes = list(VALUATION_NOTES)
-    if financial:
-        notes.append("Financial company: FCF yield is not shown.")
-
-    annual = extract_annual(facts)
-    covers = extract_cover_shares(facts)
-    covers_latest = extract_cover_shares(facts, forms=("10-K", "10-Q"))
-    window = recent_periods(annual, years)
-    periods = [
-        p.to_dict()
-        for p in compute_valuation(annual, covers, prices, is_financial=financial)
-        if p.period_end in window
-    ]
-    return {
-        "ticker": comp.ticker,
-        "cik": comp.cik,
-        "entity_name": facts.get("entityName"),
-        "is_financial": financial,
-        "notes": notes,
-        "current": current_valuation(
-            annual, covers_latest, prices, is_financial=financial,
-            ttm=extract_ttm(facts, annual),
-        ),
-        "periods": periods,
-    }
-
-
 @app.get("/report/{ticker}")
 def report(
     ticker: str,
     years: int = Query(10, ge=1, le=50),
     client: EdgarClient = Depends(get_edgar_client),
-    price_service: PriceService = Depends(get_price_service),
 ) -> dict:
     ticker, comp, facts = load_company(ticker, client)
-
-    # Prices are optional here: without them the report is still useful, minus valuation.
-    price_error = None
-    try:
-        prices = price_service.get_history(ticker)
-    except ProviderError as exc:  # includes NoDataError
-        prices, price_error = pd.DataFrame(), str(exc)
 
     try:
         sic, sic_description = client.get_sic(comp)
@@ -294,12 +195,10 @@ def report(
 
     return report_from_facts(
         facts,
-        prices,
         ticker=comp.ticker,
         cik=comp.cik,
         sic=sic,
         sic_description=sic_description,
         years=years,
         as_of=date.today(),
-        price_error=price_error,
     )
