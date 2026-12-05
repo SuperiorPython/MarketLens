@@ -52,7 +52,13 @@ def db(conn):
     return conn
 
 
+# The sample companies are tiny and their dates fixed, so most tests switch off the
+# size and staleness filters; those have their own tests below.
+UNFILTERED = "min_revenue => NULL, max_age_months => NULL"
+
+
 def tickers(conn, args="", params=()):
+    args = f"{args}, {UNFILTERED}" if args else UNFILTERED
     return [r[0] for r in conn.execute(f"SELECT ticker FROM screen({args})", params)]
 
 
@@ -94,7 +100,8 @@ def test_screen_filters(db, args, expected):
 
 def test_screen_as_of_an_earlier_date_sees_the_earlier_year(db):
     rows = db.execute(
-        "SELECT ticker, period_end FROM screen(as_of => '2023-12-31') ORDER BY ticker"
+        f"SELECT ticker, period_end FROM screen(as_of => '2023-12-31', {UNFILTERED})"
+        " ORDER BY ticker"
     ).fetchall()
     assert rows == [("BAD", date(2022, 12, 31)), ("GOOD", date(2022, 12, 31))]
 
@@ -121,7 +128,7 @@ def test_financial_company_has_no_cash_flow_or_debt_flags(db):
 
 def test_negative_equity_blanks_ratios(conn):
     add(conn, 4, "NEG", {**GOOD, "stockholders_equity": [-10, -10, -10]})
-    row = conn.execute("SELECT roe, debt_to_equity FROM screen()").fetchone()
+    row = conn.execute(f"SELECT roe, debt_to_equity FROM screen({UNFILTERED})").fetchone()
     assert row == (None, None)
 
 
@@ -133,3 +140,41 @@ def test_older_years_keep_their_growth(db):
         " WHERE cik = 1 AND period_end = '2022-12-31'"
     ).fetchone()[0]
     assert float(value) == pytest.approx(0.2)
+
+
+def millions(*values):
+    return {**GOOD, "revenue": [v * 1_000_000 for v in values]}
+
+
+def screened(conn, args):
+    return [r[0] for r in conn.execute(f"SELECT ticker FROM screen({args}) ORDER BY ticker")]
+
+
+def test_default_minimum_revenue_applies_to_both_years(conn):
+    add(conn, 1, "BIG", millions(20, 40, 50))
+    add(conn, 2, "SMALLBASE", millions(1, 2, 50))  # huge growth from a tiny year
+    add(conn, 3, "SHRUNK", millions(40, 40, 2))
+    add(conn, 4, "EXACT", millions(10, 10, 10))
+    as_of = "as_of => '2024-06-30'"
+    assert screened(conn, as_of) == ["BIG", "EXACT"]
+    assert screened(conn, f"{as_of}, min_revenue => NULL") == [
+        "BIG", "EXACT", "SHRUNK", "SMALLBASE"]
+    assert screened(conn, f"{as_of}, min_revenue => 45000000") == []
+
+
+def test_stale_companies_are_measured_from_the_as_of_date(conn):
+    add(conn, 1, "BIG", millions(20, 40, 50))  # newest year ended 2023-12-31
+    assert screened(conn, "as_of => '2025-06-30'") == ["BIG"]
+    assert screened(conn, "as_of => '2025-07-31'") == []
+    assert screened(conn, "as_of => '2025-07-31', max_age_months => 24") == ["BIG"]
+    assert screened(conn, "as_of => '2030-01-01', max_age_months => NULL") == ["BIG"]
+
+
+def test_without_as_of_staleness_is_measured_from_today(conn):
+    add(conn, 1, "BIG", millions(20, 40, 50))
+    months = conn.execute(
+        "SELECT (extract(year FROM age(CURRENT_DATE, DATE '2023-12-31')) * 12"
+        " + extract(month FROM age(CURRENT_DATE, DATE '2023-12-31')))::int"
+    ).fetchone()[0]
+    assert screened(conn, f"max_age_months => {months + 2}") == ["BIG"]
+    assert screened(conn, f"max_age_months => {months - 2}") == []

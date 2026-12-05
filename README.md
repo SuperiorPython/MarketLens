@@ -98,6 +98,15 @@ FROM risk_flags_as_of('infinity') r JOIN companies c USING (cik);
 ```
 
 Pass `as_of => '2023-12-31'` to `screen` to use only what had been filed by then.
+
+By default `screen` leaves out two kinds of company:
+
+- those whose newest fiscal year ended more than 18 months before the `as_of` date (or
+  today), which are mostly no longer filing; change it with `max_age_months`
+- those with under $10 million of revenue in either year of the growth figure, since
+  growth from a tiny base swamps the ranking; change it with `min_revenue`
+
+Pass `NULL` to switch either filter off.
 Risk-flag thresholds are rules of thumb and ignore industry norms.
 
 ## Tests
