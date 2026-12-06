@@ -78,7 +78,7 @@ export function ReportPage() {
         {report.sic ? (
           <>
             {" · "}
-            <Link to={`/industries/${report.sic}`}>Compare with its industry</Link>
+            <Link to={`/industries/${report.sic}?company=${encodeURIComponent(report.ticker)}`}>Compare with its industry</Link>
           </>
         ) : null}
       </p>

@@ -100,3 +100,19 @@ export interface IndustryResponse {
   limit: number;
   results: IndustryCompany[];
 }
+
+export interface IndustryPoint {
+  cik: number;
+  ticker: string | null;
+  name: string;
+  revenue_growth: number | null;
+  net_margin: number | null;
+  roe: number | null;
+}
+
+export interface PointsResponse {
+  sic: number;
+  description: string;
+  total: number;
+  points: IndustryPoint[];
+}

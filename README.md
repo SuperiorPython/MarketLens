@@ -22,6 +22,8 @@ It summarizes reported results. It is not a forecast and not investment advice.
   in the web app (the company report still reads SEC directly)
 - `GET /industries` and `GET /industries/{sic}`: industry medians and per-company ranks, with an
   Industries page and a link to it from each company report
+- Industry charts: a growth-against-margin scatter, a spread strip for each figure, and the
+  ranks of any company you pick, all drawn from `GET /industries/{sic}/points`
 
 ## Planned
 
