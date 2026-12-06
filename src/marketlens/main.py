@@ -1,11 +1,13 @@
 from datetime import date
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 
 from marketlens import __version__
 from marketlens.config import get_settings, parse_origins
 from marketlens.deps import get_edgar_client
 from marketlens.industries import router as industries_router
+from marketlens.ratelimit import RateLimitMiddleware
 from marketlens.screener import router as screener_router
 from marketlens.stats import router as stats_router
 from marketlens.data.edgar import (
@@ -26,6 +28,10 @@ from marketlens.data.fundamentals import (
 )
 
 app = FastAPI(title="MarketLens", version=__version__)
+# Added first = innermost. CORS wraps the limiter so a 429 still carries CORS headers
+# (otherwise the browser reports it as a network error).
+app.add_middleware(GZipMiddleware, minimum_size=1000)
+app.add_middleware(RateLimitMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=parse_origins(get_settings().cors_origins),

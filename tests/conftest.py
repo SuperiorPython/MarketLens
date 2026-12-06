@@ -6,6 +6,7 @@ import pytest
 
 from marketlens.config import get_settings
 from marketlens.db.migrate import migrate
+from marketlens.ratelimit import RateLimitMiddleware
 
 
 @pytest.fixture(autouse=True)
@@ -14,8 +15,22 @@ def isolated_settings(monkeypatch):
     An empty environment value overrides the .env file."""
     monkeypatch.setenv("MARKETLENS_ENV", "dev")
     get_settings.cache_clear()
+    reset_rate_limits()
     yield
     get_settings.cache_clear()
+    reset_rate_limits()
+
+
+def reset_rate_limits():
+    """The app is shared between tests, so request counts must not carry over."""
+    from marketlens.main import app
+
+    node = app.middleware_stack
+    while node is not None:
+        if isinstance(node, RateLimitMiddleware):
+            node.reset()
+            return
+        node = getattr(node, "app", None)
 
 
 @lru_cache
