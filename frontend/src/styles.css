@@ -407,3 +407,68 @@ input:hover {
     flex-wrap: wrap;
   }
 }
+
+/* ---------- screener ---------- */
+
+.screen-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1rem 1.5rem;
+  margin: 1.5rem 0 2rem;
+  max-width: 62rem;
+}
+.screen-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+.screen-field input:not([type="checkbox"]) {
+  width: 100%;
+}
+.screen-check {
+  justify-content: flex-end;
+}
+.screen-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+.button.secondary {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.table-wrap {
+  overflow-x: auto;
+  margin-top: 0.5rem;
+}
+.results {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+}
+.results th,
+.results td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  white-space: nowrap;
+}
+.results thead th {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 0.8rem;
+}
+.results tbody th {
+  font-weight: 400;
+  white-space: normal;
+  min-width: 14rem;
+}
+.results .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.company-name {
+  color: var(--muted);
+}

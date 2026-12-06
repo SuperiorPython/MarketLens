@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   compactMoney,
   dateLabel,
+  percent,
+  ratio,
   ratingTone,
   signalVerdict,
   ZONE_LABELS,
@@ -19,6 +21,15 @@ describe("format", () => {
   it("puts the minus sign before the dollar sign", () => {
     expect(compactMoney(-1.2e9)).toBe("-$1.20B");
     expect(compactMoney(-9500)).toBe("-$9,500");
+  });
+
+  it("formats fractions as percentages and ratios to two places", () => {
+    expect(percent(0.153)).toBe("15.3%");
+    expect(percent(-0.0449)).toBe("-4.5%");
+    expect(percent(119.25)).toBe("11,925%");
+    expect(percent(null)).toBe("–");
+    expect(ratio(0.3571)).toBe("0.36");
+    expect(ratio(undefined)).toBe("–");
   });
 
   it("formats dates without shifting by timezone", () => {

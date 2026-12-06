@@ -18,14 +18,13 @@ It summarizes reported results. It is not a forecast and not investment advice.
   non-financial companies
 - SQL functions for screening and risk flags, each answerable as of a past date
 - Loaders that fill that database from SEC data, one by one or in bulk
-- `GET /screen`: the screener as an API, read from the database (the company report
-  still reads SEC directly)
+- `GET /screen`: the screener as an API, read from the database, and a Screener page
+  in the web app (the company report still reads SEC directly)
 
 ## Planned
 
 - Industry ranking
-- A screener page in the web app
-- Indexing and query benchmarks
+- A write-up of the query benchmarks
 
 ## How revenue is defined
 

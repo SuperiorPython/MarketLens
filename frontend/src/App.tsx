@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { Header } from "./components/Header";
 import { Home } from "./pages/Home";
 import { ReportPage } from "./pages/ReportPage";
+import { ScreenerPage } from "./pages/ScreenerPage";
 
 export default function App() {
   return (
@@ -10,6 +11,7 @@ export default function App() {
       <main className="page">
         <Routes>
           <Route path="/" element={<Home />} />
+          <Route path="/screener" element={<ScreenerPage />} />
           <Route path="/report/:ticker" element={<ReportPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

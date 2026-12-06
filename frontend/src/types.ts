@@ -45,3 +45,22 @@ export interface Report {
   data_quality: DataQualityNote[];
   method: { scoring: string; disclaimer: string };
 }
+
+export interface ScreenResult {
+  cik: number;
+  ticker: string | null;
+  name: string;
+  period_end: string;
+  revenue_growth: number | null;
+  net_margin: number | null;
+  roe: number | null;
+  debt_to_equity: number | null;
+  free_cash_flow: number | null;
+  growth_years: number;
+}
+
+export interface ScreenResponse {
+  total: number;
+  limit: number;
+  results: ScreenResult[];
+}

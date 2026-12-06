@@ -17,6 +17,16 @@ export function compactMoney(n: number | null | undefined): string {
   return `${sign}$${Math.round(abs).toLocaleString("en-US")}`;
 }
 
+/** A fraction as a percentage: 0.153 -> "15.3%". */
+export function percent(n: number | null | undefined): string {
+  if (n == null) return DASH;
+  return `${(n * 100).toLocaleString("en-US", { maximumFractionDigits: 1 })}%`;
+}
+
+export function ratio(n: number | null | undefined): string {
+  return n == null ? DASH : n.toFixed(2);
+}
+
 export function dateLabel(iso: string | null | undefined): string {
   if (!iso) return DASH;
   const d = new Date(`${iso}T00:00:00Z`);
