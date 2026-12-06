@@ -4,6 +4,7 @@ import {
   dateLabel,
   percent,
   ratio,
+  rankLabel,
   ratingTone,
   signalVerdict,
   ZONE_LABELS,
@@ -54,5 +55,11 @@ describe("format", () => {
 
   it("labels the scale zones", () => {
     expect(ZONE_LABELS).toEqual(["Weak", "Moderate", "Strong"]);
+  });
+
+  it("labels a rank among peers", () => {
+    expect(rankLabel(3, 155)).toBe("3 of 155");
+    expect(rankLabel(1, 1200)).toBe("1 of 1,200");
+    expect(rankLabel(null, 137)).toBe("–");
   });
 });

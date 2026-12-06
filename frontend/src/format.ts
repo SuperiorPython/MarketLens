@@ -67,3 +67,8 @@ export const ZONE_LABELS = ["Weak", "Moderate", "Strong"] as const;
 /** Matches the API's cutoffs: 34+ is the middle band, 67+ the top. */
 export const MODERATE_CUTOFF = 34;
 export const STRONG_CUTOFF = 67;
+
+/** A rank among peers: (3, 155) -> "3 of 155"; no rank (a blank figure) -> a dash. */
+export function rankLabel(rank: number | null | undefined, peers: number): string {
+  return rank == null ? DASH : `${rank.toLocaleString("en-US")} of ${peers.toLocaleString("en-US")}`;
+}

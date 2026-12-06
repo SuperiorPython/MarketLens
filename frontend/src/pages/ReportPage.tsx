@@ -75,6 +75,12 @@ export function ReportPage() {
       <p className="muted subtitle">
         {report.ticker}
         {report.sic_description ? `, ${report.sic_description}` : ""}
+        {report.sic ? (
+          <>
+            {" · "}
+            <Link to={`/industries/${report.sic}`}>Compare with its industry</Link>
+          </>
+        ) : null}
       </p>
       <p className="lede">{report.summary}</p>
 

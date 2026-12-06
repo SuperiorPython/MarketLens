@@ -20,10 +20,11 @@ It summarizes reported results. It is not a forecast and not investment advice.
 - Loaders that fill that database from SEC data, one by one or in bulk
 - `GET /screen`: the screener as an API, read from the database, and a Screener page
   in the web app (the company report still reads SEC directly)
+- `GET /industries` and `GET /industries/{sic}`: industry medians and per-company ranks, with an
+  Industries page and a link to it from each company report
 
 ## Planned
 
-- An industry comparison page in the web app
 - A write-up of the query benchmarks
 
 ## How revenue is defined
@@ -39,6 +40,12 @@ figure, since the two parts are then only a side business.
 
 Revenue is left blank where none of the supported tags appear, which includes many
 investment funds, business lenders and mortgage REITs.
+
+Other known limits: free cash flow is blank for companies that report capital spending
+under tags other than the standard `PaymentsToAcquirePropertyPlantAndEquipment` or
+`PaymentsToAcquireProductiveAssets` (Veeva and Twilio split it into software and other
+items), because using only some of the pieces would overstate it. Return on equity beyond
++-1000%, which only reflects near-zero equity, is shown as blank.
 
 ## Run it locally (Windows PowerShell)
 

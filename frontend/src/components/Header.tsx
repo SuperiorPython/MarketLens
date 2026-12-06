@@ -13,6 +13,7 @@ export function Header() {
           Look up
         </NavLink>
         <NavLink to="/screener">Screener</NavLink>
+        <NavLink to="/industries">Industries</NavLink>
       </nav>
       {pathname !== "/" && <TickerForm compact />}
     </header>

@@ -64,3 +64,39 @@ export interface ScreenResponse {
   limit: number;
   results: ScreenResult[];
 }
+
+export interface Industry {
+  sic: number;
+  description: string;
+  companies: number;
+  median_revenue_growth: number | null;
+  median_net_margin: number | null;
+  median_roe: number | null;
+}
+
+export interface IndustryCompany {
+  cik: number;
+  ticker: string | null;
+  name: string;
+  period_end: string;
+  revenue: number | null;
+  revenue_growth: number | null;
+  net_margin: number | null;
+  roe: number | null;
+  debt_to_equity: number | null;
+  free_cash_flow: number | null;
+  growth_rank: number | null;
+  growth_peers: number;
+  margin_rank: number | null;
+  margin_peers: number;
+  roe_rank: number | null;
+  roe_peers: number;
+}
+
+export interface IndustryResponse {
+  sic: number;
+  description: string;
+  total: number;
+  limit: number;
+  results: IndustryCompany[];
+}
