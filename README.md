@@ -128,6 +128,7 @@ companies by default (at most 200), with the total number that matched.
 
 `GET /industries` lists SIC industries with their median growth, margin and ROE, and
 `GET /industries/{sic}` ranks the companies in one industry on each of those figures.
+`GET /industries/{sic}/points` lists every company's growth, margin and ROE in the industry, for charts.
 Industries are 4-digit SIC codes, so some hold only a few companies (the list hides those
 under 5). Both read the stored metrics, like the screener.
 

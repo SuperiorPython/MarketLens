@@ -41,6 +41,7 @@ DECIMALS = {
     "median_revenue_growth", "median_net_margin", "median_roe", "revenue", "revenue_growth",
     "net_margin", "roe", "debt_to_equity", "free_cash_flow",
 }
+POINT_FIELDS = ("cik", "ticker", "name", "revenue_growth", "net_margin", "roe")
 MISSING_SCHEMA = (psycopg.errors.UndefinedFunction, psycopg.errors.UndefinedTable)
 
 
@@ -60,6 +61,13 @@ def _rows(conn: psycopg.Connection, sql: str, params: dict, fields: tuple[str, .
             item["period_end"] = item["period_end"].isoformat()
         out.append(item)
     return out
+
+
+def _description(conn: psycopg.Connection, sic: int) -> str:
+    rows = _rows(conn, "SELECT description FROM industries WHERE sic = %(sic)s", {"sic": sic}, ("description",))
+    if not rows:
+        raise HTTPException(404, f"No industry with SIC code {sic}.")
+    return rows[0]["description"]
 
 
 @router.get("/industries")
@@ -92,11 +100,7 @@ def industry(
     max_age_months: int = Query(18, ge=0, le=600),
     conn: psycopg.Connection = Depends(get_db),
 ) -> dict:
-    described = _rows(
-        conn, "SELECT description FROM industries WHERE sic = %(sic)s", {"sic": sic}, ("description",)
-    )
-    if not described:
-        raise HTTPException(404, f"No industry with SIC code {sic}.")
+    description = _description(conn, sic)
     sql = (
         "SELECT " + ", ".join(COMPANY_FIELDS) + ", count(*) OVER () AS total"
         " FROM industry_ranking(%(sic)s::integer, %(min_revenue)s::numeric,"
@@ -114,8 +118,26 @@ def industry(
         row.pop("total")
     return {
         "sic": sic,
-        "description": described[0]["description"],
+        "description": description,
         "total": total,
         "limit": limit,
         "results": rows,
     }
+
+
+@router.get("/industries/{sic}/points")
+def industry_points(
+    sic: int = Path(..., ge=1, le=9999),
+    min_revenue: float = Query(10_000_000, ge=0, le=1e13),
+    max_age_months: int = Query(18, ge=0, le=600),
+    conn: psycopg.Connection = Depends(get_db),
+) -> dict:
+    """Every company's growth, margin and ROE, for plotting how the industry is spread."""
+    description = _description(conn, sic)
+    sql = (
+        "SELECT " + ", ".join(POINT_FIELDS) + " FROM industry_ranking(%(sic)s::integer,"
+        " %(min_revenue)s::numeric, %(max_age_months)s::integer) ORDER BY cik"
+    )
+    params = {"sic": sic, "min_revenue": min_revenue or None, "max_age_months": max_age_months or None}
+    points = _rows(conn, sql, params, POINT_FIELDS)
+    return {"sic": sic, "description": description, "total": len(points), "points": points}

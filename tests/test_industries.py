@@ -94,3 +94,19 @@ def test_unknown_industry_is_404(api):
 def test_bad_requests_are_rejected(api, path, params):
     assert api.get(path, params=params).status_code in (404, 422)
     assert api.get(path, params=params).status_code != 200
+
+
+def test_points_list_every_company_with_its_figures(api):
+    body = api.get("/industries/3571/points", params=OFF).json()
+    assert body["description"] == "Industry 3571" and body["total"] == 3
+    by_ticker = {p["ticker"]: p for p in body["points"]}
+    assert set(by_ticker) == {"FAST", "MID", "SLOW"}
+    assert by_ticker["FAST"]["revenue_growth"] == pytest.approx(0.5)
+    assert by_ticker["FAST"]["net_margin"] == pytest.approx(0.2)
+    assert by_ticker["FAST"]["roe"] is None
+    assert set(by_ticker["FAST"]) == {"cik", "ticker", "name", "revenue_growth", "net_margin", "roe"}
+
+
+def test_points_follow_the_same_filters_and_404(api):
+    assert api.get("/industries/3571/points").json()["points"] == []  # sample years are old and tiny
+    assert api.get("/industries/9999/points", params=OFF).status_code == 404
