@@ -53,7 +53,7 @@ export function IndustriesPage() {
   }, [state, search]);
 
   return (
-    <section>
+    <section className="wide">
       <h1 className="title">Industries</h1>
       <p className="lede">
         Companies grouped by their SEC industry code. Each row shows the middle (median) company

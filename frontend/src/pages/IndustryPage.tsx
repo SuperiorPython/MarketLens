@@ -45,7 +45,7 @@ export function IndustryPage() {
 
   if (state.status === "error") {
     return (
-      <section>
+      <section className="wide">
         <p role="alert" className="error">
           {state.message}
         </p>
@@ -60,7 +60,7 @@ export function IndustryPage() {
   const { data } = state;
   const shown = data.results.length;
   return (
-    <section>
+    <section className="wide">
       <p className="small">
         <Link to="/industries">All industries</Link>
       </p>

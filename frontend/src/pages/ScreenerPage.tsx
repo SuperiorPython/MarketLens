@@ -65,7 +65,7 @@ export function ScreenerPage() {
   }
 
   return (
-    <section>
+    <section className="wide">
       <h1 className="title">Screener</h1>
       <p className="lede">
         Filter companies by figures from their latest annual report. Results are ranked by revenue
