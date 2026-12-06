@@ -18,14 +18,14 @@ export function KeyFigures({ figures }: { figures: Figures }) {
     ],
   ];
   return (
-    <dl className="figures">
+    <div className="tiles">
       {items.map(([label, value, note]) => (
-        <div key={label}>
-          <dt>{label}</dt>
-          <dd>{value}</dd>
-          {note && <dd className="muted small">{note}</dd>}
+        <div className="tile" key={label}>
+          <div className="tile-label">{label}</div>
+          <div className="tile-value">{value}</div>
+          {note && <div className="tile-note">{note}</div>}
         </div>
       ))}
-    </dl>
+    </div>
   );
 }

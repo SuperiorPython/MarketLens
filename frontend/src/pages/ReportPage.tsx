@@ -3,6 +3,8 @@ import { Link, useParams } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { CategorySection } from "../components/CategorySection";
 import { KeyFigures } from "../components/KeyFigures";
+import { RatingScale } from "../components/RatingScale";
+import { ratingTone } from "../format";
 import type { CategoryKey, Report } from "../types";
 
 const ORDER: CategoryKey[] = ["growth", "profitability", "financial_health"];
@@ -70,19 +72,39 @@ export function ReportPage() {
   const { report } = state;
   const warnings = report.data_quality.filter((n) => n.level === "warn");
   return (
-    <article className="reading">
+    <article className="report">
+      <p className="small">
+        <Link to="/">← Look up another company</Link>
+      </p>
       <h1 className="title">{report.entity_name ?? report.ticker}</h1>
-      <p className="muted subtitle">
-        {report.ticker}
-        {report.sic_description ? `, ${report.sic_description}` : ""}
+      <p className="chips">
+        <span className="chip chip-mono">{report.ticker}</span>
+        {report.sic_description && <span className="chip">{report.sic_description}</span>}
         {report.sic ? (
-          <>
-            {" · "}
-            <Link to={`/industries/${report.sic}?company=${encodeURIComponent(report.ticker)}`}>Compare with its industry</Link>
-          </>
+          <Link
+            className="chip chip-link"
+            to={`/industries/${report.sic}?company=${encodeURIComponent(report.ticker)}`}
+          >
+            Compare with its industry →
+          </Link>
         ) : null}
       </p>
       <p className="lede">{report.summary}</p>
+
+      <div className="tiles rating-tiles">
+        {ORDER.map((key) => {
+          const c = report.categories[key];
+          return (
+            <div className="tile" key={key}>
+              <div className="tile-label">{c.title}</div>
+              <div className={`rating tone-${ratingTone(c.rating)}`}>{c.rating}</div>
+              <div aria-hidden="true">
+                <RatingScale rating={c.rating} score={c.score} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
 
       {warnings.length > 0 && (
         <p className="notice">
