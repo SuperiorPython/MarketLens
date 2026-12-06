@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from marketlens import __version__
 from marketlens.config import get_settings, parse_origins
 from marketlens.deps import get_edgar_client
+from marketlens.screener import router as screener_router
 from marketlens.data.edgar import (
     EdgarClient,
     EdgarConfigError,
@@ -28,6 +29,9 @@ app.add_middleware(
     allow_origins=parse_origins(get_settings().cors_origins),
     allow_methods=["GET"],
 )
+
+app.include_router(screener_router)
+
 
 def edgar_http_error(exc: EdgarError) -> HTTPException:
     if isinstance(exc, EdgarConfigError):

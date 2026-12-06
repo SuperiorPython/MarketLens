@@ -17,8 +17,9 @@ It summarizes reported results. It is not a forecast and not investment advice.
 - Debt figures as reported, and total debt derived from them in SQL for
   non-financial companies
 - SQL functions for screening and risk flags, each answerable as of a past date
-- A loader that fills that database from SEC data (the web app does not read from
-  it yet)
+- Loaders that fill that database from SEC data, one by one or in bulk
+- `GET /screen`: the screener as an API, read from the database (the company report
+  still reads SEC directly)
 
 ## Planned
 
@@ -111,6 +112,16 @@ By default `screen` leaves out two kinds of company:
 
 Pass `NULL` to switch either filter off.
 Risk-flag thresholds are rules of thumb and ignore industry norms.
+
+## Screening API
+
+With the API running, `GET /screen` takes the same filters as `screen()`, for example
+http://127.0.0.1:8000/docs. Ratios are fractions (0.05 is 5%); `min_revenue=0` or
+`max_age_months=0` switches that filter off. Results are the 50 fastest-growing
+companies by default (at most 200), with the total number that matched.
+
+The API is read-only and has no login or rate limiting, and it needs the database.
+Do not expose it to the internet as it is.
 
 ## Tests
 
