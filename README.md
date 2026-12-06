@@ -23,7 +23,7 @@ It summarizes reported results. It is not a forecast and not investment advice.
 
 ## Planned
 
-- Industry ranking
+- An industry comparison page in the web app
 - A write-up of the query benchmarks
 
 ## How revenue is defined
@@ -118,6 +118,11 @@ With the API running, `GET /screen` takes the same filters as `screen()`, for ex
 http://127.0.0.1:8000/docs. Ratios are fractions (0.05 is 5%); `min_revenue=0` or
 `max_age_months=0` switches that filter off. Results are the 50 fastest-growing
 companies by default (at most 200), with the total number that matched.
+
+`GET /industries` lists SIC industries with their median growth, margin and ROE, and
+`GET /industries/{sic}` ranks the companies in one industry on each of those figures.
+Industries are 4-digit SIC codes, so some hold only a few companies (the list hides those
+under 5). Both read the stored metrics, like the screener.
 
 The API is read-only and has no login or rate limiting, and it needs the database.
 Do not expose it to the internet as it is.

@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from marketlens import __version__
 from marketlens.config import get_settings, parse_origins
 from marketlens.deps import get_edgar_client
+from marketlens.industries import router as industries_router
 from marketlens.screener import router as screener_router
 from marketlens.data.edgar import (
     EdgarClient,
@@ -31,6 +32,7 @@ app.add_middleware(
 )
 
 app.include_router(screener_router)
+app.include_router(industries_router)
 
 
 def edgar_http_error(exc: EdgarError) -> HTTPException:
