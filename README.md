@@ -28,7 +28,10 @@ It summarizes reported results. It is not a forecast and not investment advice.
 
 ## How revenue is defined
 
-Companies tag revenue in different ways, and the loader merges the common tags. Banks
+Companies tag revenue in different ways, and the loader merges the common tags. Where
+one filing reports both total `Revenues` and revenue from customer contracts, the larger
+is used, because the contract figure often leaves out leases, premiums or interest. A total more than 20 times the contract figure is ignored if the
+company reports `Revenues` for only that one year, which usually means a tagging error. Banks
 need a rule of their own. For banks, lenders and brokers (SIC 6000-6299), where a
 filing reports net interest income and noninterest income, revenue is their sum, unless the company reports its own total net of interest
 expense. A company whose reported `Revenues` is more than 20 times that sum keeps its own

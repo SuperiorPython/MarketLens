@@ -204,3 +204,12 @@ def test_bank_ttm_revenue_uses_the_sum_in_every_quarter():
     t = extract_ttm(facts, extract_annual(facts, 6022), 6022)
     assert t.parts["revenue"] == pytest.approx((200.0, 130.0, 90.0))
     assert t.values["revenue"] == pytest.approx(240)
+
+
+def test_ttm_uses_the_larger_total_in_every_quarter():
+    facts = build()
+    gaap = facts["facts"]["us-gaap"]
+    gaap["RevenueFromContractWithCustomerExcludingAssessedTax"] = {"units": {"USD": [
+        {**r, "val": r["val"] * 0.1} for r in gaap["Revenues"]["units"]["USD"]]}}
+    t = snapshot(facts)
+    assert t.parts["revenue"] == pytest.approx((200.0, 130.0, 90.0))

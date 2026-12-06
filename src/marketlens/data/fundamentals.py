@@ -12,6 +12,8 @@ Design notes
   take both values from the same filing (see `AnnualFact.value_in`).
 - Several XBRL tags can express one metric (and companies switch tags over time), so
   all candidate tags are merged per period.
+- A customer-contract revenue figure often leaves out leases, insurance premiums or
+  interest. See `prefer_larger_total`.
 - Banks often report no revenue total, only its two parts, and their contract-revenue
   tag covers fee income alone. See `with_bank_revenue`, which only applies to banks,
   lenders and brokers: other companies can report the same two parts for a side business.
@@ -28,6 +30,15 @@ class MetricSpec(NamedTuple):
     unit: str
     tags: tuple[str, ...]  # candidate us-gaap tags in priority order
 
+
+CONTRACT_REVENUE_TAGS = (  # revenue from contracts with customers only
+    "RevenueFromContractWithCustomerExcludingAssessedTax",
+    "RevenueFromContractWithCustomerIncludingAssessedTax",
+)
+
+# A total this far above contract revenue is trusted only if the company reports
+# `Revenues` for another year too; some filings tag a stray number once.
+LONE_TOTAL_RATIO = 20
 
 # Not an XBRL tag: marks revenue computed by `with_bank_revenue`.
 BANK_REVENUE_TAG = "NetInterestIncomePlusNoninterestIncome"
@@ -145,6 +156,47 @@ def _by_filing_period(concept: dict) -> dict[tuple, dict]:
     }
 
 
+def _annual_ends(entries: dict[tuple, dict]) -> set[str]:
+    """Period ends of the year-long entries in a `_by_filing_period` mapping."""
+    return {
+        end
+        for start, end, _ in entries
+        if MIN_ANNUAL_DAYS <= (date.fromisoformat(end) - date.fromisoformat(start)).days
+        <= MAX_ANNUAL_DAYS
+    }
+
+
+def prefer_larger_total(us_gaap: dict) -> dict:
+    """Return `us_gaap` without contract revenue that is only part of the total.
+
+    Where one filing reports both `Revenues` and a contract-revenue figure for a
+    period and `Revenues` is larger, the contract figure is dropped. Otherwise the
+    usual priority applies: some filings tag a small side item as `Revenues`. A
+    `Revenues` figure far larger than contract revenue (`LONE_TOTAL_RATIO`) is also
+    ignored when the company has no `Revenues` for any other year.
+    """
+    total = _by_filing_period(us_gaap.get("Revenues", {}))
+    if not total:
+        return us_gaap
+    established = len(_annual_ends(total)) > 1
+
+    adjusted = dict(us_gaap)
+    for tag in CONTRACT_REVENUE_TAGS:
+        if tag not in us_gaap:
+            continue
+        units = us_gaap[tag].get("units", {})
+        kept = []
+        for e in units.get("USD", []):
+            key = (e.get("start"), e.get("end"), e.get("accn"))
+            larger = key in total and "val" in e and total[key]["val"] > e["val"]
+            if not larger or not (
+                established or total[key]["val"] <= LONE_TOTAL_RATIO * e["val"]
+            ):
+                kept.append(e)
+        adjusted[tag] = {**us_gaap[tag], "units": {**units, "USD": kept}}
+    return adjusted
+
+
 def with_bank_revenue(us_gaap: dict) -> dict:
     """Return `us_gaap` with revenue made comparable for banks.
 
@@ -208,8 +260,8 @@ def _candidates(concept: dict, kind: str, unit: str):
 
 
 def us_gaap_facts(company_facts: dict, sic: int | None) -> dict:
-    """The us-gaap concepts to extract from, with the bank revenue rule if it applies."""
-    us_gaap = company_facts.get("facts", {}).get("us-gaap", {})
+    """The us-gaap concepts to extract from, with the revenue rules applied."""
+    us_gaap = prefer_larger_total(company_facts.get("facts", {}).get("us-gaap", {}))
     return with_bank_revenue(us_gaap) if sic in BANK_SIC_CODES else us_gaap
 
 

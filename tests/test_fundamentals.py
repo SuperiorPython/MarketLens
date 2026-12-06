@@ -304,3 +304,32 @@ def test_bank_rule_skips_companies_where_the_parts_are_a_side_business():
 def test_utility_revenue_tag():
     (r,) = revenue_of({"RegulatedAndUnregulatedOperatingRevenue": [year(70)]})
     assert r.value == 70.0
+
+
+def test_larger_total_beats_contract_revenue_in_the_same_filing():
+    for tag in (REV, "RevenueFromContractWithCustomerIncludingAssessedTax"):
+        (r,) = revenue_of({tag: [year(1100)], "Revenues": [year(2700)]}, sic=None)
+        assert (r.value, r.tag) == (2700.0, "Revenues")
+        assert [v.value for v in r.versions] == [2700.0]
+
+
+def test_lone_total_far_above_contract_revenue_is_ignored():
+    (r,) = revenue_of({REV: [year(11)], "Revenues": [year(1235)]}, sic=None)
+    assert (r.value, r.tag) == (11.0, REV)
+
+
+def test_total_far_above_contract_revenue_counts_when_reported_in_other_years():
+    prior = year(2500, y=2022, accn="a0")
+    rows = revenue_of({REV: [year(110)], "Revenues": [prior, year(2700)]}, sic=None)
+    assert [r.value for r in rows] == [2500.0, 2700.0]
+
+
+def test_smaller_revenues_tag_does_not_replace_contract_revenue():
+    (r,) = revenue_of({REV: [year(1149)], "Revenues": [year(3)]}, sic=None)
+    assert (r.value, r.tag) == (1149.0, REV)
+
+
+def test_totals_are_compared_only_within_one_filing():
+    later = year(2700, accn="a2", filed="2025-02-01")
+    (r,) = revenue_of({REV: [year(110)], "Revenues": [later]}, sic=None)
+    assert (r.value, r.tag) == (110.0, REV)
