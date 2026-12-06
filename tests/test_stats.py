@@ -44,3 +44,14 @@ def test_stats_count_what_is_loaded(api):
     assert client.get("/stats").json() == {
         "companies": 3, "company_years": 3, "industries": 2, "facts": 6, "latest_filing": "2024-03-01",
     }
+
+
+def test_stats_work_when_fact_values_is_left_out(api):
+    """The hosted copy omits fact_values; the fact count comes from the snapshot."""
+    client, conn = api
+    add_company(conn, 1, "AAA", 3571, date(2024, 2, 15))
+    refresh_metrics(conn)
+    conn.execute("TRUNCATE fact_values")
+    body = client.get("/stats").json()
+    assert body["facts"] == 2
+    assert body["companies"] == 1

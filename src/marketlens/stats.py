@@ -1,4 +1,6 @@
-"""GET /stats: how much data is loaded, for the home page."""
+"""GET /stats: how much data is loaded, for the home page.
+
+It reads only the metrics snapshot, so it works on a hosted copy without fact_values."""
 from __future__ import annotations
 
 import psycopg
@@ -13,7 +15,7 @@ SELECT
     (SELECT count(DISTINCT cik) FROM annual_metrics_latest),
     (SELECT count(*) FROM annual_metrics_latest),
     (SELECT count(DISTINCT c.sic) FROM annual_metrics_latest m JOIN companies c USING (cik)),
-    (SELECT count(*) FROM fact_values),
+    (SELECT coalesce(max(facts), 0) FROM dataset_stats),
     (SELECT max(filed) FROM filings)
 """
 
