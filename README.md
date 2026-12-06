@@ -234,3 +234,7 @@ functions are tested as they run in production.
 
 Figures come from SEC EDGAR, which is public. Respect SEC's fair-access rules: keep a real
 contact in `MARKETLENS_SEC_USER_AGENT` and do not hammer the site.
+
+## License
+
+[MIT](LICENSE). The SEC data it reads is public.
