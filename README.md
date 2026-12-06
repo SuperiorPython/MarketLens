@@ -1,54 +1,130 @@
 # MarketLens
 
-A research tool for US public companies, built on SEC EDGAR filings. It turns a
-company's reported financials into rule-based ratings for growth, profitability and
-financial health, and shows the numbers and the rule behind each one.
+An SQL-driven research platform for US public companies, built on SEC EDGAR filings.
+It turns reported financials into figures you can compare: look up one company, screen
+thousands of them, or see where a company sits among its industry peers.
 
-It summarizes reported results. It is not a forecast and not investment advice.
+- **Look up** a company for a plain-language report: growth, profitability and financial
+  health, with the numbers and the rule behind every rating.
+- **Screen** every loaded company by growth, margins, returns, debt and cash flow, at the
+  latest report or as things stood on an earlier date.
+- **Compare** industries: medians, ranks within an industry, and charts of how each
+  industry's companies are spread.
+
+The ranking, screening and statistics are done in PostgreSQL. There is no AI in it, and no
+price or valuation data: it summarizes what companies reported. It is not a forecast and
+not investment advice.
+
+## What it is built with
+
+| Layer | Choice |
+| --- | --- |
+| Data | SEC EDGAR XBRL bulk archives (`companyfacts` and `submissions`), read without unzipping |
+| Database | PostgreSQL 17, with the analysis written as SQL functions |
+| API | Python 3.11+, FastAPI, psycopg 3 |
+| Web app | React, TypeScript and Vite, with hand-drawn SVG charts (no chart library) |
+| Tooling | Docker Compose for the database, pytest and vitest for tests |
+
+```
+SEC bulk archives --> loader (Python) --> PostgreSQL --> FastAPI --> React
+                                           |  fact_values: every filing's version of each figure
+                                           |  facts_as_of(date), screen(), industry_*()
+                                           '- annual_metrics_latest: the stored snapshot
+```
 
 ## What works today
 
 - Annual and trailing-twelve-month figures from SEC XBRL company facts
-- First-reported and restated values, each with its filing date
+- First-reported and restated values, each with its filing date, and `facts_as_of(date)`
+  for point-in-time queries
 - Like-for-like growth, using both years from the same filing
-- A company report in the browser (React) backed by a FastAPI service
-- A PostgreSQL schema that keeps every filing's version of each figure, with a
-  `facts_as_of(date)` function for point-in-time queries
-- Debt figures as reported, and total debt derived from them in SQL for
-  non-financial companies
-- SQL functions for screening and risk flags, each answerable as of a past date
-- Loaders that fill that database from SEC data, one by one or in bulk
-- `GET /screen`: the screener as an API, read from the database, and a Screener page
-  in the web app (the company report still reads SEC directly)
-- `GET /industries` and `GET /industries/{sic}`: industry medians and per-company ranks, with an
-  Industries page and a link to it from each company report
-- Industry charts: a growth-against-margin scatter, a spread strip for each figure, and the
-  ranks of any company you pick, all drawn from `GET /industries/{sic}/points`
-- An industries heatmap: each industry's median growth, margin and ROE, shaded within its column
+- A company report in the browser, backed by FastAPI (it still reads SEC directly)
+- SQL functions for screening, risk flags, industry summaries and industry ranks
+- A resumable bulk loader for SEC's archives, or one-by-one loading by ticker
+- A Screener page, an Industries page (a heatmap), and an industry page with a
+  growth-against-margin scatter, spread strips and a rank panel
+- A dark slate theme with small motion effects that switch off for people who prefer
+  reduced motion
 
-## Planned
+## Design decisions
 
-- A write-up of the query benchmarks
+**Point in time.** Every filing's version of every figure is kept, with the date it was
+filed. `facts_as_of('2022-06-30')` returns what the world could have known on that date,
+so a screen run for a past date does not leak later restatements.
+
+**Like-for-like growth.** Growth compares a year with the prior year as reported in the
+*same* filing, so a restatement or a change in accounting does not create fake growth.
+Fiscal years of 52 or 53 weeks are matched by the closest prior period end.
+
+**Ranks that mean something.** A rank only counts companies that have the figure, so the
+number of peers can differ between growth, margin and ROE. Missing values never take up a
+rank. Return on equity beyond +-1000% only reflects near-zero equity and is left blank.
+
+**Charts that do not squash.** Axes cover the 2nd to 98th percentile and always include
+zero. A few extreme companies are drawn at the edge, dimmer, instead of flattening
+everyone else into a corner.
 
 ## How revenue is defined
 
-Companies tag revenue in different ways, and the loader merges the common tags. Where
-one filing reports both total `Revenues` and revenue from customer contracts, the larger
-is used, because the contract figure often leaves out leases, premiums or interest. A total more than 20 times the contract figure is ignored if the
-company reports `Revenues` for only that one year, which usually means a tagging error. Banks
-need a rule of their own. For banks, lenders and brokers (SIC 6000-6299), where a
-filing reports net interest income and noninterest income, revenue is their sum, unless the company reports its own total net of interest
-expense. A company whose reported `Revenues` is more than 20 times that sum keeps its own
-figure, since the two parts are then only a side business.
+Companies tag revenue in different ways, and the loader merges the common tags.
+
+- Where one filing reports both total `Revenues` and revenue from customer contracts, the
+  larger is used, because the contract figure often leaves out leases, premiums or interest.
+- A total more than 20 times the contract figure is ignored if the company reports
+  `Revenues` for only that one year, which usually means a tagging error.
+- Banks, lenders and brokers (SIC 6000-6299) get their own rule: where a filing reports net
+  interest income and noninterest income, revenue is their sum, unless the company reports
+  its own total net of interest expense. A company whose reported `Revenues` is more than
+  20 times that sum keeps its own figure, since the two parts are then only a side business.
 
 Revenue is left blank where none of the supported tags appear, which includes many
 investment funds, business lenders and mortgage REITs.
 
-Other known limits: free cash flow is blank for companies that report capital spending
-under tags other than the standard `PaymentsToAcquirePropertyPlantAndEquipment` or
-`PaymentsToAcquireProductiveAssets` (Veeva and Twilio split it into software and other
-items), because using only some of the pieces would overstate it. Return on equity beyond
-+-1000%, which only reflects near-zero equity, is shown as blank.
+## Performance
+
+The full screen reads every figure ever filed. On the full SEC load (about 14,000
+companies, 2.07 million stored values, a 449 MB database) on a local Docker PostgreSQL 17:
+
+| Query | Time |
+| --- | --- |
+| `screen()` computing everything live | about 7.5 s |
+| `screen()` reading the stored snapshot | about 75 ms |
+| `screen(as_of => '2024-06-30')`, computed live | about 6 s |
+
+What I tried:
+
+1. **Profile first.** `EXPLAIN (ANALYZE, BUFFERS)` showed the time was in reading and
+   sorting all of `fact_values` to pick each company's figures as of a date (about 2.2 s),
+   then joining prior years and debt on top (about 8.4 s for the metrics function alone
+   under `EXPLAIN ANALYZE`).
+2. **Tuning knobs.** Turning off JIT and raising `work_mem` moved it from about 7.7 s to
+   about 6.5 s: worth knowing, not worth shipping.
+3. **Indexes.** I did not add any. The plans showed they could not remove the sorts, so
+   they would only have cost write time and disk.
+4. **Store the answer.** The current ("as of infinity") metrics now live in a plain table,
+   `annual_metrics_latest`, rebuilt by `refresh_annual_metrics()` after each load. That is
+   a roughly 100x speedup for the screen, the industry pages and the home page.
+
+Why a table and not a materialized view: PostgreSQL 17 runs `CREATE` and `REFRESH
+MATERIALIZED VIEW` with a restricted `search_path`, which cannot find the functions the
+query uses.
+
+The trade-off is that the snapshot goes stale until it is refreshed. The loaders do that
+for you, and screens for a past date still compute live, because there is one snapshot,
+not one per date.
+
+## Known limits
+
+- Free cash flow is blank for companies that report capital spending under tags other than
+  the standard `PaymentsToAcquirePropertyPlantAndEquipment` or
+  `PaymentsToAcquireProductiveAssets` (Veeva and Twilio split it into software and other
+  items), because using only some of the pieces would overstate it.
+- A few revenue figures are still off: some small lenders' early years are understated,
+  and at least one company reports a contract-revenue figure that is far too large.
+- A stray period end in a filing can add a year with no revenue and break a growth streak.
+- Some companies have no current ticker in SEC's list, so they appear without a link to a
+  report.
+- The public API has no login or rate limiting. Do not expose it to the internet as it is.
 
 ## Run it locally (Windows PowerShell)
 
@@ -68,21 +144,20 @@ a real contact on every request. Then start the API:
 uvicorn marketlens.main:app --reload
 ```
 
-To create the database schema:
+Create the database schema:
 
 ```powershell
 docker compose up -d --wait
 python -m marketlens.db.migrate
 ```
 
-To load companies into it (annual figures; rerunning replaces a company's rows):
+Load some companies (annual figures; rerunning replaces a company's rows):
 
 ```powershell
 python -m marketlens.load AAPL MSFT NVDA GE JPM
 ```
 
-To load every filer from SEC's bulk archives instead (about 3 GB of downloads into
-`data/bulk/`, read without unzipping):
+Or load every filer from SEC's bulk archives (about 3 GB of downloads into `data/bulk/`):
 
 ```powershell
 python -m marketlens.bulk --limit 100   # trial run
@@ -97,10 +172,27 @@ npm install
 npm run dev
 ```
 
-## Screening
+## The API
 
-After loading companies, from `psql`
-(`docker compose exec db psql -U marketlens -d marketlens`):
+With the API running, the interactive docs are at http://127.0.0.1:8000/docs. Ratios are
+fractions (0.05 is 5%).
+
+| Endpoint | What it returns |
+| --- | --- |
+| `GET /report/{ticker}` | A company report, read from SEC |
+| `GET /screen` | Companies passing filters, fastest-growing first (default 50, at most 200) |
+| `GET /industries` | Each industry's company count and median growth, margin and ROE |
+| `GET /industries/{sic}` | The companies in one industry, with ranks on each figure |
+| `GET /industries/{sic}/points` | Every company's growth, margin and ROE, for charts |
+| `GET /stats` | What is loaded, for the home page |
+
+`min_revenue=0` or `max_age_months=0` switches that filter off. Industries are 4-digit SIC
+codes, so some hold only a few companies; the industry list hides those under five. All of
+the database-backed endpoints read the stored metrics.
+
+## Screening in SQL
+
+From `psql` (`docker compose exec db psql -U marketlens -d marketlens`):
 
 ```sql
 SELECT ticker, revenue_growth, net_margin, growth_years
@@ -119,25 +211,8 @@ By default `screen` leaves out two kinds of company:
 - those with under $10 million of revenue in either year of the growth figure, since
   growth from a tiny base swamps the ranking; change it with `min_revenue`
 
-Pass `NULL` to switch either filter off.
-Risk-flag thresholds are rules of thumb and ignore industry norms.
-
-## Screening API
-
-With the API running, `GET /screen` takes the same filters as `screen()`, for example
-http://127.0.0.1:8000/docs. Ratios are fractions (0.05 is 5%); `min_revenue=0` or
-`max_age_months=0` switches that filter off. Results are the 50 fastest-growing
-companies by default (at most 200), with the total number that matched.
-
-`GET /industries` lists SIC industries with their median growth, margin and ROE, and
-`GET /industries/{sic}` ranks the companies in one industry on each of those figures.
-`GET /industries/{sic}/points` lists every company's growth, margin and ROE in the industry, for charts.
-`GET /stats` counts what is loaded (companies, company-years, industries, facts), for the home page.
-Industries are 4-digit SIC codes, so some hold only a few companies (the list hides those
-under 5). Both read the stored metrics, like the screener.
-
-The API is read-only and has no login or rate limiting, and it needs the database.
-Do not expose it to the internet as it is.
+Pass `NULL` to switch either filter off. Risk-flag thresholds are rules of thumb and
+ignore industry norms.
 
 ## Tests
 
@@ -146,3 +221,11 @@ python -m pytest   # database tests are skipped if PostgreSQL is not running
 cd frontend
 npm test
 ```
+
+The database tests run against a real PostgreSQL in a throwaway schema, so the SQL
+functions are tested as they run in production.
+
+## Data notes
+
+Figures come from SEC EDGAR, which is public. Respect SEC's fair-access rules: keep a real
+contact in `MARKETLENS_SEC_USER_AGENT` and do not hammer the site.
