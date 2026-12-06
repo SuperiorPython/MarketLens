@@ -79,21 +79,18 @@ a {
   border-bottom: 1px solid var(--line);
 }
 .brand {
+  display: inline-flex;
+  align-items: center;
   font-family: var(--display);
   font-size: 1.1rem;
   font-weight: 600;
   color: var(--ink);
   text-decoration: none;
 }
-.brand::before {
-  content: "";
-  display: inline-block;
-  width: 0.85rem;
-  height: 0.85rem;
-  margin-right: 0.6rem;
-  border: 2px solid var(--accent);
-  border-radius: 50%;
-  vertical-align: -1px;
+.brand-mark {
+  width: 1.7rem;
+  height: 1.7rem;
+  margin-right: 0.5rem;
 }
 .nav {
   display: flex;
@@ -966,11 +963,11 @@ a.feature:hover {
   select {
     transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   }
-  .brand::before {
+  .brand-mark {
     transition: transform 0.25s ease;
   }
-  .brand:hover::before {
-    transform: scale(1.25);
+  .brand:hover .brand-mark {
+    transform: scale(1.15);
   }
   .pick-button {
     transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
