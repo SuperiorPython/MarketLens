@@ -63,3 +63,10 @@ export function jitter(id: number): number {
   const h = Math.imul(id | 0, 2654435761) >>> 0;
   return (h % 1000) / 500 - 1;
 }
+
+/** Which of `buckets` equal-sized groups a value falls in among its peers: 0 = lowest. */
+export function bucketOf(sorted: number[], value: number, buckets: number): number {
+  if (sorted.length === 0) return 0;
+  const below = sorted.filter((x) => x < value).length;
+  return Math.min(buckets - 1, Math.floor((below / sorted.length) * buckets));
+}

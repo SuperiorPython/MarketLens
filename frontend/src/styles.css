@@ -724,3 +724,119 @@ input:hover {
 .results tbody tr.row-selected td {
   background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
+
+/* ---------- industries heatmap ---------- */
+
+.heat-legend {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.5rem 0;
+}
+.heat-swatch {
+  width: 1.5rem;
+  height: 0.6rem;
+  border-radius: 2px;
+}
+.heat-0 { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); }
+.heat-1 { background: color-mix(in srgb, var(--accent) 25%, var(--surface)); }
+.heat-2 { background: color-mix(in srgb, var(--accent) 42%, var(--surface)); }
+.heat-3 { background: color-mix(in srgb, var(--accent) 68%, var(--surface)); color: var(--on-accent); }
+.heat-4 { background: var(--accent); color: var(--on-accent); }
+.heat .heat-cell {
+  font-weight: 600;
+  border-radius: 0;
+}
+.count-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 9rem;
+}
+.count-track {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+}
+.count-fill {
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--peer);
+}
+.count-number {
+  min-width: 2.2rem;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+}
+
+/* ---------- home ---------- */
+
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 2rem 3rem;
+  align-items: center;
+  margin: 0.5rem 0 2rem;
+}
+@media (max-width: 56rem) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.kicker {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  margin-bottom: 0.75rem;
+}
+.hero-title {
+  font-size: clamp(2.2rem, 5vw, 3.4rem);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.08;
+  margin: 0;
+}
+.hero-links {
+  margin-top: 0.75rem;
+}
+.hero-chart h2 {
+  margin: 0 0 0.25rem;
+}
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+a.feature {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  color: var(--ink);
+  text-decoration: none;
+}
+a.feature:hover {
+  border-color: var(--accent);
+}
+.feature h2,
+.about h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.feature-cta {
+  margin-top: auto;
+  padding-top: 0.5rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+.about {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1.5rem;
+}
+.about p {
+  margin-top: 0.4rem;
+}

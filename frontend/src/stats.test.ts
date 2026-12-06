@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { chartDomain, clamp, jitter, niceTicks, quantile, rankAmong, sortedValues } from "./stats";
+import { bucketOf, chartDomain, clamp, jitter, niceTicks, quantile, rankAmong, sortedValues } from "./stats";
 
 describe("stats", () => {
   it("sorts and drops missing values", () => {
@@ -43,5 +43,14 @@ describe("stats", () => {
     expect(clamp(-5, 0, 1)).toBe(0);
     expect(jitter(42)).toBe(jitter(42));
     for (const id of [1, 2, 3, 1280058]) expect(Math.abs(jitter(id))).toBeLessThanOrEqual(1);
+  });
+
+  it("sorts values into equal-sized groups, lowest first", () => {
+    const xs = sortedValues([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(bucketOf(xs, 1, 5)).toBe(0);
+    expect(bucketOf(xs, 4, 5)).toBe(1);
+    expect(bucketOf(xs, 10, 5)).toBe(4);
+    expect(bucketOf([], 3, 5)).toBe(0);
+    expect(bucketOf([7], 7, 5)).toBe(0);
   });
 });

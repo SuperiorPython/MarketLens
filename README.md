@@ -24,6 +24,7 @@ It summarizes reported results. It is not a forecast and not investment advice.
   Industries page and a link to it from each company report
 - Industry charts: a growth-against-margin scatter, a spread strip for each figure, and the
   ranks of any company you pick, all drawn from `GET /industries/{sic}/points`
+- An industries heatmap: each industry's median growth, margin and ROE, shaded within its column
 
 ## Planned
 
@@ -131,6 +132,7 @@ companies by default (at most 200), with the total number that matched.
 `GET /industries` lists SIC industries with their median growth, margin and ROE, and
 `GET /industries/{sic}` ranks the companies in one industry on each of those figures.
 `GET /industries/{sic}/points` lists every company's growth, margin and ROE in the industry, for charts.
+`GET /stats` counts what is loaded (companies, company-years, industries, facts), for the home page.
 Industries are 4-digit SIC codes, so some hold only a few companies (the list hides those
 under 5). Both read the stored metrics, like the screener.
 

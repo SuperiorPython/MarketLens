@@ -15,12 +15,14 @@ interface Props {
   points: IndustryPoint[];
   selectedCik: number | null;
   onSelect: (cik: number) => void;
+  /** Replaces the default screen-reader description. */
+  label?: string;
 }
 
 const pct0 = (v: number) => `${Math.round(v * 100)}%`;
 
 /** Revenue growth (across) against net margin (up), one dot per company. */
-export function Scatter({ points, selectedCik, onSelect }: Props) {
+export function Scatter({ points, selectedCik, onSelect, label }: Props) {
   const [hoverCik, setHoverCik] = useState<number | null>(null);
 
   const chart = useMemo(() => {
@@ -78,7 +80,10 @@ export function Scatter({ points, selectedCik, onSelect }: Props) {
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`Scatter plot of revenue growth against net margin for ${chart.dots.length} companies. The table below lists the same companies.`}
+        aria-label={
+          label ??
+          `Scatter plot of revenue growth against net margin for ${chart.dots.length} companies. The table below lists the same companies.`
+        }
         className="chart-svg"
         onPointerMove={(e) => setHoverCik(nearest(e))}
         onPointerLeave={() => setHoverCik(null)}

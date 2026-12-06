@@ -116,3 +116,11 @@ export interface PointsResponse {
   total: number;
   points: IndustryPoint[];
 }
+
+export interface Stats {
+  companies: number;
+  company_years: number;
+  industries: number;
+  facts: number;
+  latest_filing: string | null;
+}

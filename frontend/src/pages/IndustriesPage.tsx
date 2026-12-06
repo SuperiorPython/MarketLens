@@ -2,7 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { percent } from "../format";
+import { bucketOf, sortedValues } from "../stats";
 import type { Industry } from "../types";
+
+const HEAT_STEPS = 5;
 
 type Sort = "companies" | "name" | "growth" | "margin" | "roe";
 
@@ -52,6 +55,24 @@ export function IndustriesPage() {
     );
   }, [state, search]);
 
+  // Shading compares each industry with the others in the same column, over the whole list.
+  const shades = useMemo(() => {
+    if (state.status !== "ready") return null;
+    const column = (pick: (i: Industry) => number | null) => {
+      const sorted = sortedValues(state.industries.map(pick));
+      return (i: Industry): number | null => {
+        const v = pick(i);
+        return v == null ? null : bucketOf(sorted, v, HEAT_STEPS);
+      };
+    };
+    return {
+      growth: column((i) => i.median_revenue_growth),
+      margin: column((i) => i.median_net_margin),
+      roe: column((i) => i.median_roe),
+      most: Math.max(1, ...state.industries.map((i) => i.companies)),
+    };
+  }, [state]);
+
   return (
     <section className="wide">
       <h1 className="title">Industries</h1>
@@ -97,39 +118,61 @@ export function IndustriesPage() {
               {shown.length.toLocaleString("en-US")} industries with at least 5 companies
               {search.trim() ? " match your search" : ""}.
             </p>
-            {shown.length > 0 && (
-              <div className="table-wrap">
-                <table className="results">
-                  <caption className="sr-only">Industries and their median figures</caption>
-                  <thead>
-                    <tr>
-                      <th scope="col">Industry</th>
-                      <th scope="col" className="num">Companies</th>
-                      <th scope="col" className="num">Median revenue growth</th>
-                      <th scope="col" className="num">Median net margin</th>
-                      <th scope="col" className="num">Median ROE</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {shown.map((i) => (
-                      <tr key={i.sic}>
-                        <th scope="row">
-                          <Link to={`/industries/${i.sic}`}>{i.description}</Link>{" "}
-                          <span className="company-name">{i.sic}</span>
-                        </th>
-                        <td className="num">{i.companies.toLocaleString("en-US")}</td>
-                        <td className="num">{percent(i.median_revenue_growth)}</td>
-                        <td className="num">{percent(i.median_net_margin)}</td>
-                        <td className="num">{percent(i.median_roe)}</td>
+            {shown.length > 0 && shades && (
+              <>
+                <div className="heat-legend muted small" aria-hidden="true">
+                  <span>Lower in column</span>
+                  {Array.from({ length: HEAT_STEPS }, (_, n) => (
+                    <span key={n} className={`heat-swatch heat-${n}`} />
+                  ))}
+                  <span>Higher</span>
+                </div>
+                <div className="table-wrap">
+                  <table className="results heat">
+                    <caption className="sr-only">Industries and their median figures, shaded within each column</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Industry</th>
+                        <th scope="col">Companies</th>
+                        <th scope="col" className="num">Median revenue growth</th>
+                        <th scope="col" className="num">Median net margin</th>
+                        <th scope="col" className="num">Median ROE</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {shown.map((i) => (
+                        <tr key={i.sic}>
+                          <th scope="row">
+                            <Link to={`/industries/${i.sic}`}>{i.description}</Link>{" "}
+                            <span className="company-name">{i.sic}</span>
+                          </th>
+                          <td>
+                            <span className="count-cell">
+                              <span className="count-track" aria-hidden="true">
+                                <span className="count-fill" style={{ width: `${(i.companies / shades.most) * 100}%` }} />
+                              </span>
+                              <span className="count-number">{i.companies.toLocaleString("en-US")}</span>
+                            </span>
+                          </td>
+                          <HeatCell value={i.median_revenue_growth} step={shades.growth(i)} />
+                          <HeatCell value={i.median_net_margin} step={shades.margin(i)} />
+                          <HeatCell value={i.median_roe} step={shades.roe(i)} />
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </>
         )}
       </div>
     </section>
+  );
+}
+
+function HeatCell({ value, step }: { value: number | null; step: number | null }) {
+  return (
+    <td className={step == null ? "num" : `num heat-cell heat-${step}`}>{percent(value)}</td>
   );
 }
