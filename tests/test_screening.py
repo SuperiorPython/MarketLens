@@ -212,3 +212,14 @@ def test_a_year_with_two_nearby_prior_period_ends_gets_one_row(db):
     ).fetchall()
     assert len(rows) == 1
     assert float(rows[0][0]) == pytest.approx(0.20)  # average with 2022's equity, not 2023-01-01
+
+
+def test_roe_beyond_a_thousand_percent_is_blank(conn):
+    # equity near zero makes the ratio meaningless: 20 / 0.5 = 4000%
+    add(conn, 5, "TINY", {**GOOD, "stockholders_equity": [0.5, 0.5, 0.5]})
+    add(conn, 6, "FINE", GOOD)
+    refresh_metrics(conn)
+    roes = dict(conn.execute(f"SELECT ticker, roe FROM screen({UNFILTERED})"))
+    assert roes["TINY"] is None
+    assert roes["FINE"] is not None
+    assert "TINY" not in tickers(conn, "min_roe => 0")
