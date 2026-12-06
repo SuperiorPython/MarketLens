@@ -17,4 +17,4 @@ services:
         sync: false
       # Check after the first deploy: see docs/DEPLOY.md, "Check the proxy setting".
       - key: MARKETLENS_TRUSTED_PROXY_HOPS
-        value: "1"
+        value: "2"
