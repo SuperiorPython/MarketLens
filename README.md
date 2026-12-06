@@ -214,6 +214,11 @@ By default `screen` leaves out two kinds of company:
 Pass `NULL` to switch either filter off. Risk-flag thresholds are rules of thumb and
 ignore industry norms.
 
+## Deploying
+
+The public version runs on free tiers: Netlify (web app), Render (API) and Supabase
+(a slim database without the raw facts table). Steps are in [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ## Tests
 
 ```powershell

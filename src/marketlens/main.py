@@ -1,5 +1,5 @@
 from datetime import date
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 
@@ -7,7 +7,7 @@ from marketlens import __version__
 from marketlens.config import get_settings, parse_origins
 from marketlens.deps import get_edgar_client
 from marketlens.industries import router as industries_router
-from marketlens.ratelimit import RateLimitMiddleware
+from marketlens.ratelimit import RateLimitMiddleware, client_key
 from marketlens.screener import router as screener_router
 from marketlens.stats import router as stats_router
 from marketlens.data.edgar import (
@@ -66,8 +66,16 @@ def load_company(ticker: str, client: EdgarClient):
 
 
 @app.get("/health")
-def health() -> dict:
-    return {"status": "ok", "version": __version__, "env": get_settings().env}
+def health(request: Request) -> dict:
+    settings = get_settings()
+    # "client" is the caller's own address as the rate limiter sees it. After deploying,
+    # compare it with your real public IP to check MARKETLENS_TRUSTED_PROXY_HOPS.
+    return {
+        "status": "ok",
+        "version": __version__,
+        "env": settings.env,
+        "client": client_key(request.scope, settings.trusted_proxy_hops),
+    }
 
 
 @app.get("/companies/{ticker}")

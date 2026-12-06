@@ -1,0 +1,20 @@
+# Supabase pauses free projects after a week without activity. Calling /stats every few
+# days runs a database query, which also wakes the API if Render has put it to sleep.
+# Set the repository variable API_URL (Settings > Secrets and variables > Actions >
+# Variables), e.g. https://marketlens-api.onrender.com
+name: keep-alive
+on:
+  schedule:
+    - cron: "17 9 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the API
+        env:
+          API_URL: ${{ vars.API_URL }}
+        run: |
+          if [ -z "$API_URL" ]; then echo "API_URL is not set; nothing to do."; exit 0; fi
+          curl --fail --show-error --silent --retry 3 --retry-delay 20 --max-time 120 "$API_URL/stats"

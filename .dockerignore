@@ -1,0 +1,13 @@
+.git
+.github
+.venv
+.env
+.idea
+.pytest_cache
+__pycache__
+*.egg-info
+data
+frontend
+tests
+docs
+*.dump

@@ -1,0 +1,20 @@
+# Render Blueprint for the API. The database is on Supabase and the web app on Netlify.
+services:
+  - type: web
+    name: marketlens-api
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: MARKETLENS_ENV
+        value: production
+      # Set these three in the Render dashboard (sync: false keeps them out of git).
+      - key: MARKETLENS_DATABASE_URL     # Supabase session-pooler connection string
+        sync: false
+      - key: MARKETLENS_SEC_USER_AGENT   # "MarketLens Research you@example.com"
+        sync: false
+      - key: MARKETLENS_CORS_ORIGINS     # your Netlify address, e.g. https://marketlens.netlify.app
+        sync: false
+      # Check after the first deploy: see docs/DEPLOY.md, "Check the proxy setting".
+      - key: MARKETLENS_TRUSTED_PROXY_HOPS
+        value: "1"
