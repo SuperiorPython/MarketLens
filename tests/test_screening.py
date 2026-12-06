@@ -13,6 +13,8 @@ from datetime import date
 
 import pytest
 
+from marketlens.load import refresh_metrics
+
 GOOD = dict(
     revenue=[100, 120, 150], net_income=[10, 15, 24], stockholders_equity=[100, 100, 140],
     operating_cash_flow=[30, 30, 30], capex=[5, 5, 5], long_term_debt=[50, 50, 50],
@@ -58,6 +60,7 @@ UNFILTERED = "min_revenue => NULL, max_age_months => NULL"
 
 
 def tickers(conn, args="", params=()):
+    refresh_metrics(conn)
     args = f"{args}, {UNFILTERED}" if args else UNFILTERED
     return [r[0] for r in conn.execute(f"SELECT ticker FROM screen({args})", params)]
 
@@ -128,6 +131,7 @@ def test_financial_company_has_no_cash_flow_or_debt_flags(db):
 
 def test_negative_equity_blanks_ratios(conn):
     add(conn, 4, "NEG", {**GOOD, "stockholders_equity": [-10, -10, -10]})
+    refresh_metrics(conn)
     row = conn.execute(f"SELECT roe, debt_to_equity FROM screen({UNFILTERED})").fetchone()
     assert row == (None, None)
 
@@ -147,6 +151,7 @@ def millions(*values):
 
 
 def screened(conn, args):
+    refresh_metrics(conn)
     return [r[0] for r in conn.execute(f"SELECT ticker FROM screen({args}) ORDER BY ticker")]
 
 
@@ -178,3 +183,32 @@ def test_without_as_of_staleness_is_measured_from_today(conn):
     ).fetchone()[0]
     assert screened(conn, f"max_age_months => {months + 2}") == ["BIG"]
     assert screened(conn, f"max_age_months => {months - 2}") == []
+
+
+def test_current_screen_reads_the_stored_metrics_until_refreshed(db):
+    assert tickers(db) == ["GOOD", "BAD"]
+    add(db, 9, "NEW", GOOD)
+    plain = lambda: [r[0] for r in db.execute(f"SELECT ticker FROM screen({UNFILTERED})")]
+    assert "NEW" not in plain()  # the snapshot is older than the new company
+    refresh_metrics(db)
+    assert "NEW" in plain()
+
+
+def test_screen_as_of_a_date_ignores_the_stored_metrics(db):
+    add(db, 9, "NEW", GOOD)  # not in the snapshot
+    rows = db.execute(
+        f"SELECT ticker FROM screen(as_of => '2023-12-31', {UNFILTERED})").fetchall()
+    assert ("NEW",) in rows
+
+
+def test_a_year_with_two_nearby_prior_period_ends_gets_one_row(db):
+    # A 52/53-week company can tag a stray period end a day from the real one.
+    db.execute(
+        "INSERT INTO fact_values VALUES (1, 'a2023', 'net_income', NULL, '2023-01-01', 1, 'x')"
+    )
+    rows = db.execute(
+        "SELECT roe FROM annual_metrics_as_of('infinity')"
+        " WHERE cik = 1 AND period_end = '2023-12-31'"
+    ).fetchall()
+    assert len(rows) == 1
+    assert float(rows[0][0]) == pytest.approx(0.20)  # average with 2022's equity, not 2023-01-01

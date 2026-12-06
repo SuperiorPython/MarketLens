@@ -25,7 +25,7 @@ import psycopg
 
 from marketlens.config import get_settings
 from marketlens.data.edgar import Company
-from marketlens.load import NothingToLoad, store_company
+from marketlens.load import NothingToLoad, refresh_metrics, store_company
 
 BASE_URL = "https://www.sec.gov/Archives/edgar/daily-index"
 ARCHIVES = {
@@ -147,6 +147,8 @@ def main(argv: list[str] | None = None) -> int:
                 conn, paths["companyfacts.zip"], paths["submissions.zip"],
                 failure_log, args.limit, args.resume,
             )
+            print("Refreshing stored metrics...", flush=True)
+            refresh_metrics(conn)
             conn.execute("ANALYZE")  # fresh planner statistics after a large load
     except KeyboardInterrupt:
         print("\nStopped. Loaded companies are kept; continue with --resume.", file=sys.stderr)

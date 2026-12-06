@@ -89,6 +89,11 @@ def store_company(
     return Loaded(len(filings), len(values))
 
 
+def refresh_metrics(conn: psycopg.Connection) -> None:
+    """Bring the stored metrics that screen() reads up to date with the loaded data."""
+    conn.execute("SELECT refresh_annual_metrics()")
+
+
 def load_ticker(conn: psycopg.Connection, client: EdgarClient, ticker: str) -> Loaded:
     company = client.lookup_company(clean_ticker(ticker))
     facts = client.get_company_facts(company)
@@ -124,7 +129,9 @@ def main(argv: list[str] | None = None) -> int:
         with psycopg.connect(
             get_settings().database_url, autocommit=True, connect_timeout=5
         ) as conn:
-            return 1 if load_many(conn, get_edgar_client(), tickers) else 0
+            failed = load_many(conn, get_edgar_client(), tickers)
+            refresh_metrics(conn)
+            return 1 if failed else 0
     except psycopg.OperationalError as exc:
         print(f"Cannot connect to PostgreSQL: {exc}", file=sys.stderr)
         print("Is the database running?  docker compose up -d", file=sys.stderr)
